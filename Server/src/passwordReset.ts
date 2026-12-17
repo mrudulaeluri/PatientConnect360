@@ -1,60 +1,53 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "./db";
 import bcrypt from "bcrypt";
-import { twilioClient, twilioServiceSid } from "./twilio";
+import { sendOtp, checkOtp, OtpNotConfiguredError } from "./lib/otp";
+import { otpSendLimiter, otpVerifyLimiter } from "./middleware/rateLimits";
+import { passwordPolicyErrors } from "./lib/passwordPolicy";
 
 const router = Router();
 
+export const MAX_RESET_ATTEMPTS = 5;
+
+// Same response whether or not the account exists, so this endpoint cannot be
+// used to discover which emails are registered.
+const GENERIC_REQUEST_RESPONSE = {
+  success: true,
+  message: "If an account exists for that email, a verification code has been sent.",
+};
+
 // POST /api/password-reset/request
 // Body: { email }
-router.post("/request", async (req: Request, res: Response) => {
+router.post("/request", otpSendLimiter, async (req: Request, res: Response) => {
   try {
-    const { email } = req.body;
-    if (!email) {
+    const { email } = req.body || {};
+    if (!email || typeof email !== "string") {
       return res.status(400).json({ error: "Email is required" });
     }
 
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, username: true },
+      select: { id: true },
     });
+    if (!user) return res.json(GENERIC_REQUEST_RESPONSE);
 
-    if (!user) {
-      return res.status(404).json({
-        error: "No account found with this email. Please sign up to create an account.",
-      });
-    }
-
-    if (!twilioClient || !twilioServiceSid) {
-      return res.status(500).json({ error: "OTP service not configured" });
-    }
-
-    // ask Twilio Verify to send a code to the user's email
     try {
-      await twilioClient.verify.v2.services(twilioServiceSid).verifications.create({
-        to: email,
-        channel: "email",
-      });
-    } catch (err: any) {
-      console.error("Password reset request error (Twilio):", err);
-      if (err.code === 60217) {
-        return res.status(500).json({
-          error: "Twilio verify service not configured for email. Add an email integration or use SMS.",
-        });
+      await sendOtp(email);
+    } catch (err) {
+      if (err instanceof OtpNotConfiguredError) {
+        return res.status(503).json({ error: "Verification service not configured" });
       }
-      throw err;
+      console.error("Password reset request error:", err);
+      return res.status(500).json({ error: "Server error" });
     }
 
-    // reset attempt counter for the user
+    // A new code resets the attempt counter.
     await prisma.user.update({
       where: { id: user.id },
       data: { passwordResetAttempts: 0 },
     });
 
-    res.json({
-      success: true,
-      message: `Verification code sent to ${email}. Please check your email.`,
-    });
+    res.json(GENERIC_REQUEST_RESPONSE);
   } catch (error) {
     console.error("Password reset request error:", error);
     res.status(500).json({ error: "Server error" });
@@ -63,68 +56,57 @@ router.post("/request", async (req: Request, res: Response) => {
 
 // POST /api/password-reset/verify
 // Body: { email, otp, newPassword, confirmPassword }
-router.post("/verify", async (req: Request, res: Response) => {
+router.post("/verify", otpVerifyLimiter, async (req: Request, res: Response) => {
   try {
-    const { email, otp, newPassword, confirmPassword } = req.body;
+    const { email, otp, newPassword, confirmPassword } = req.body || {};
 
     if (!email || !otp || !newPassword || !confirmPassword) {
       return res.status(400).json({ error: "All fields are required" });
     }
-
-    if (newPassword !== confirmPassword) {
+    if (typeof newPassword !== "string" || newPassword !== confirmPassword) {
       return res.status(400).json({ error: "Passwords do not match" });
     }
-
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters" });
+    const policyErrors = passwordPolicyErrors(newPassword);
+    if (policyErrors.length) {
+      return res.status(400).json({ error: policyErrors[0], details: policyErrors });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
-      return res.status(401).json({ error: "Invalid email or OTP" });
+      return res.status(401).json({ error: "Invalid email or code" });
     }
 
-    if (!twilioClient || !twilioServiceSid) {
-      return res.status(500).json({ error: "OTP service not configured" });
+    // Enforce the lockout before checking the code, not only after.
+    if ((user.passwordResetAttempts || 0) >= MAX_RESET_ATTEMPTS) {
+      return res.status(429).json({ error: "Too many failed attempts. Please request a new code." });
     }
 
-    let verification;
+    let approved: boolean;
     try {
-      verification = await twilioClient.verify.v2.services(twilioServiceSid).verificationChecks.create({
-        to: email,
-        code: otp,
-      });
-    } catch (err: any) {
-      console.error("Twilio verify error:", err);
-      if (err.code === 60217) {
-        return res.status(500).json({ error: "Twilio verify service not configured for email." });
+      approved = await checkOtp(email, String(otp));
+    } catch (err) {
+      if (err instanceof OtpNotConfiguredError) {
+        return res.status(503).json({ error: "Verification service not configured" });
       }
-      return res.status(401).json({ error: "Invalid code or service error" });
+      throw err;
     }
 
-    if (verification.status !== "approved") {
-      // increment attempt count and optionally lock
-      const newAttempts = (user.passwordResetAttempts || 0) + 1;
-      await prisma.user.update({
+    if (!approved) {
+      const updated = await prisma.user.update({
         where: { id: user.id },
-        data: { passwordResetAttempts: newAttempts },
+        data: { passwordResetAttempts: { increment: 1 } },
+        select: { passwordResetAttempts: true },
       });
-
-      if (newAttempts >= 5) {
-        return res.status(401).json({ error: "Too many failed attempts. Please request a new code." });
+      if (updated.passwordResetAttempts >= MAX_RESET_ATTEMPTS) {
+        return res.status(429).json({ error: "Too many failed attempts. Please request a new code." });
       }
-
       return res.status(401).json({ error: "Invalid code. Please try again." });
     }
 
-    // Hash and update password
     const passwordHash = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash, passwordResetAttempts: 0 },
+      data: { passwordHash, passwordResetAttempts: 0, failedLoginAttempts: 0, lastFailedAt: null },
     });
 
     res.json({

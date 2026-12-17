@@ -4,9 +4,11 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "./db";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
+import { setAuthCookie, clearAuthCookie, getAuthUser } from "./lib/authToken";
 import { AuditActionType } from "@prisma/client";
-import { twilioClient, twilioServiceSid } from "./twilio";
+import { loginLimiter, loginIpLimiter, otpSendLimiter, otpVerifyLimiter, signupLimiter } from "./middleware/rateLimits";
+import { passwordPolicyErrors } from "./lib/passwordPolicy";
+import { sendOtp, checkOtp, OtpNotConfiguredError, OtpDeliveryError } from "./lib/otp";
 import { logAuditEvent } from "./lib/audit";
 import { recordDailyActivity } from "./lib/activityRollup";
 import {
@@ -20,38 +22,32 @@ import type { ConsentInput, CommPrefInput } from "./lib/onboarding";
 
 //express router 
 const router = Router();
-const COOKIE_NAME = "auth";
+const MAX_OTP_ATTEMPTS = 3;
 
-// Create a JWT and set it in an httpOnly cookie
-// Feature 2 (B7): rememberMe flag extends expiry from 7d to 30d
-function setAuthCookie(res: Response, userId: string, role: string, rememberMe: boolean = false) {
-  const expiresIn = rememberMe ? "30d" : "7d";
-  const maxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
-
-  const token = jwt.sign({ uid: userId, role }, process.env.JWT_SECRET || "dev_secret", {
-    expiresIn,
-  });
-  const isProduction = process.env.NODE_ENV === "production";
-  // Cross-site auth cookie support for frontend on a different domain.
-  const cookieSameSite = isProduction ? "none" : "lax";
-
-  res.cookie(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: cookieSameSite,
-    secure: isProduction,
-    maxAge,
-  });
+function otpErrorResponse(res: Response, err: unknown, fallback: string) {
+  if (err instanceof OtpNotConfiguredError) {
+    return res.status(503).json({ error: "Verification service not configured" });
+  }
+  if (err instanceof OtpDeliveryError && err.twilioCode === 60217) {
+    return res.status(503).json({ error: "Verification email channel is not configured" });
+  }
+  console.error(fallback, err);
+  return res.status(500).json({ error: fallback });
 }
 
 // POST /api/auth/register
 // Body: { email, username, password, role?, profileData? }
 // Feature 1: This route is now restricted — only for dev/internal use.
 // Production onboarding uses invite + OTP flow via /send-otp → /verify-otp.
-router.post("/register", async (req: Request, res: Response) => {
+router.post("/register", signupLimiter, async (req: Request, res: Response) => {
   try {
     const { email, username, password, role, profileData } = req.body || {};
     if (!email || !username || !password) {
       return res.status(400).json({ error: "email, username, and password are required" });
+    }
+    const policyErrors = passwordPolicyErrors(password);
+    if (policyErrors.length) {
+      return res.status(400).json({ error: policyErrors[0], details: policyErrors });
     }
 
     // Feature 1: Restrict direct registration in production
@@ -132,11 +128,15 @@ router.post("/register", async (req: Request, res: Response) => {
 // POST /api/auth/send-otp
 // Start a pending signup: store pending data and send OTP via Twilio Verify
 // Feature 1: Extended to support invite-based onboarding for all roles.
-router.post("/send-otp", async (req: Request, res: Response) => {
+router.post("/send-otp", signupLimiter, otpSendLimiter, async (req: Request, res: Response) => {
   try {
     const { email, username, password, role, profileData, consents, communicationPreferences, invitationCode } = req.body || {};
     if (!email || !username || !password) {
       return res.status(400).json({ error: "email, username, and password are required" });
+    }
+    const policyErrors = passwordPolicyErrors(password);
+    if (policyErrors.length) {
+      return res.status(400).json({ error: policyErrors[0], details: policyErrors });
     }
 
     // ── Invitation code validation for non-caregiver roles ────────────────
@@ -229,24 +229,10 @@ router.post("/send-otp", async (req: Request, res: Response) => {
       create: { email, pending, attempts: 0, lastSentAt: new Date() },
     });
 
-    // Send OTP via Twilio Verify (email channel)
-    if (!twilioClient || !twilioServiceSid) {
-      return res.status(500).json({ error: "SMS/Email service not configured" });
-    }
     try {
-      await twilioClient.verify.v2.services(twilioServiceSid).verifications.create({
-        to: email,
-        channel: "email",
-      });
-    } catch (err: any) {
-      console.error("send-otp error:", err);
-      // Twilio error 60217 means no mailer integration on service
-      if (err.code === 60217) {
-        return res.status(500).json({
-          error: "Twilio verify service not configured for email. Please add an email integration (SendGrid) or switch to SMS channel.",
-        });
-      }
-      return res.status(500).json({ error: "failed to send verification code" });
+      await sendOtp(email);
+    } catch (err) {
+      return otpErrorResponse(res, err, "failed to send verification code");
     }
 
     res.json({ ok: true });
@@ -257,7 +243,7 @@ router.post("/send-otp", async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/resend-otp
-router.post("/resend-otp", async (req: Request, res: Response) => {
+router.post("/resend-otp", otpSendLimiter, async (req: Request, res: Response) => {
   try {
     const { email } = req.body || {};
     if (!email) return res.status(400).json({ error: "email is required" });
@@ -272,28 +258,15 @@ router.post("/resend-otp", async (req: Request, res: Response) => {
       return res.status(429).json({ error: "cooldown", retryAfter: 60 - since });
     }
 
-    if (!twilioClient || !twilioServiceSid) {
-      return res.status(500).json({ error: "SMS/Email service not configured" });
-    }
-
     try {
-      await twilioClient.verify.v2.services(twilioServiceSid).verifications.create({
-        to: email,
-        channel: "email",
-      });
-    } catch (err: any) {
-      console.error("resend-otp error:", err);
-      if (err.code === 60217) {
-        return res.status(500).json({
-          error: "Twilio verify service not configured for email. Please add an email integration (SendGrid) or switch to SMS channel.",
-        });
-      }
-      return res.status(500).json({ error: "failed to resend code" });
+      await sendOtp(email);
+    } catch (err) {
+      return otpErrorResponse(res, err, "failed to resend code");
     }
 
     await (prisma as any).pendingVerification.update({
       where: { email },
-      data: { lastSentAt: new Date() },
+      data: { lastSentAt: new Date(), attempts: 0 },
     });
 
     res.json({ ok: true });
@@ -306,7 +279,7 @@ router.post("/resend-otp", async (req: Request, res: Response) => {
 // POST /api/auth/verify-otp
 // Feature 1: Extended to create profiles for all roles, persist consents + preferences,
 // and handle onboarding invitation marking.
-router.post("/verify-otp", async (req: Request, res: Response) => {
+router.post("/verify-otp", otpVerifyLimiter, async (req: Request, res: Response) => {
   try {
     const { email, code } = req.body || {};
     if (!email || !code) return res.status(400).json({ error: "email and code are required" });
@@ -314,34 +287,23 @@ router.post("/verify-otp", async (req: Request, res: Response) => {
     const pendingRec = await (prisma as any).pendingVerification.findUnique({ where: { email } });
     if (!pendingRec) return res.status(404).json({ error: "no pending verification" });
 
-    // Check the code with Twilio Verify
-    let verification;
-    try {
-      if (!twilioClient || !twilioServiceSid) {
-        return res.status(500).json({ error: "SMS/Email service not configured" });
-      }
-      verification = await twilioClient.verify.v2.services(twilioServiceSid).verificationChecks.create({
-        to: email,
-        code,
-      });
-    } catch (twErr: any) {
-      // Twilio may return errors for expired codes or invalid codes
-      console.error("twilio verify error:", twErr);
-      // increment attempts locally
-      await (prisma as any).pendingVerification.update({
-        where: { email },
-        data: { attempts: { increment: 1 } },
-      });
-      return res.status(400).json({ error: "Invalid code. Please try again." });
+    if (pendingRec.attempts >= MAX_OTP_ATTEMPTS) {
+      return res.status(423).json({ error: "Too many failed attempts. Please request a new code." });
     }
 
-    if (verification.status !== "approved") {
-      // increment attempts
+    let approved: boolean;
+    try {
+      approved = await checkOtp(email, String(code));
+    } catch (err) {
+      return otpErrorResponse(res, err, "verification failed");
+    }
+
+    if (!approved) {
       const updated = await (prisma as any).pendingVerification.update({
         where: { email },
         data: { attempts: { increment: 1 } },
       });
-      if (updated.attempts >= 3) {
+      if (updated.attempts >= MAX_OTP_ATTEMPTS) {
         return res.status(423).json({ error: "Too many failed attempts. Please request a new code." });
       }
       return res.status(400).json({ error: "Invalid code. Please try again." });
@@ -645,11 +607,11 @@ async function ensureAdminExists(): Promise<{username:string,password:string}|nu
     },
   });
 
-  console.log(`🚨 No admins found, created default admin: ${username}/${password} (DEV ONLY)`);
+  console.log(`No admins found; created default admin "${username}" from ADMIN_* env vars (non-production only).`);
   return { username, password };
 }
 
-router.post("/login", async (req: Request, res: Response) => {
+router.post("/login", loginIpLimiter, loginLimiter, async (req: Request, res: Response) => {
   try {
     const { emailOrUsername, password, rememberMe } = req.body || {};
     if (!emailOrUsername || !password) {
@@ -684,7 +646,7 @@ router.post("/login", async (req: Request, res: Response) => {
         console.error("Failed to log audit event:", e);
       }
       
-      return res.status(401).json({ error: "invalid credentials", created });
+      return res.status(401).json({ error: "invalid credentials" });
     }
 
     // Feature 1: True lockout enforcement
@@ -770,19 +732,18 @@ router.post("/login", async (req: Request, res: Response) => {
 
 // POST /api/auth/logout
 router.post("/logout", (_req: Request, res: Response) => {
-  res.clearCookie(COOKIE_NAME);
+  clearAuthCookie(res);
   res.json({ ok: true });
 });
 
 // GET /api/auth/me
 router.get("/me", async (req: Request, res: Response) => {
   try {
-    const token = (req as any).cookies?.auth;
-    if (!token) return res.json({ user: null });
+    const authUser = getAuthUser(req);
+    if (!authUser) return res.json({ user: null });
 
-    const payload = jwt.verify(token, process.env.JWT_SECRET || "dev_secret") as any;
     const user = await prisma.user.findUnique({
-      where: { id: payload.uid },
+      where: { id: authUser.id },
       select: { id: true, email: true, username: true, role: true }
     });
     res.json({ user });

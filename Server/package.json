@@ -25,7 +25,11 @@
     "seed:feature4": "ts-node src/scripts/seedFeature4.ts",
     "smoke:feature2:schedule": "ts-node src/scripts/smokeFeature2Schedule.ts",
     "smoke:feature5:admin": "ts-node src/scripts/smokeFeature5Admin.ts",
-    "seed:demo": "npm run seed:admin && npm run seed:comprehensive && npm run seed:feature1 && npm run seed:feature4 && npm run seed:feedback"
+    "seed:demo": "npm run seed:admin && npm run seed:comprehensive && npm run seed:feature1 && npm run seed:feature4 && npm run seed:feedback",
+    "test:coverage": "jest --runInBand --coverage",
+    "routes": "ts-node scripts/listRoutes.ts",
+    "seed:fixtures": "ts-node scripts/seedFixtures.ts",
+    "typecheck": "tsc --noEmit -p ."
   },
   "keywords": [],
   "author": "",

@@ -57,8 +57,14 @@ router.post("/register", signupLimiter, async (req: Request, res: Response) => {
       });
     }
 
+    // Admin accounts are only created through an admin invitation (send-otp) or
+    // the createAdmin script, never by self-registration.
+    if (role === "ADMIN") {
+      return res.status(403).json({ error: "Admin accounts cannot be self-registered" });
+    }
+
     // if role provided and invalid, reject
-    const allowed = ["ADMIN", "PATIENT", "CAREGIVER", "CLINICIAN"];
+    const allowed = ["PATIENT", "CAREGIVER", "CLINICIAN"];
     const roleToUse = allowed.includes(role) ? role : "PATIENT";
 
     const existing = await prisma.user.findFirst({

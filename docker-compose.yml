@@ -16,7 +16,7 @@ x-server-env: &server-env
   NODE_ENV: development
   OTP_DEV_MODE: "true"
   OTP_DEV_CODE: "246810"
-  FRONTEND_URL: http://localhost:8080
+  CORS_ORIGINS: http://localhost:8080
   TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
   TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
   TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}

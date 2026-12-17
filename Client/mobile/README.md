@@ -1,5 +1,7 @@
 # MediHealth Mobile App
 
+> **Early prototype.** This app is not kept in step with the API, has no tests and is not built in CI. The supported client is `Client/web`.
+
 Mobile application for MediHealth built with React Native and Expo.
 
 ## Prerequisites

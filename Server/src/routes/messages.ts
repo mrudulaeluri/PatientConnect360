@@ -13,6 +13,7 @@ import { logAuditEvent } from "../lib/audit";
 import { recordDailyActivity } from "../lib/activityRollup";
 import { getAuthUser } from "../lib/authToken";
 import { requireRole } from "../middleware/requireRole";
+import { sendDbError } from "../lib/prismaErrors";
 
 function getCurrentUser(req: Request): { uid: string; role: string } | null {
   const user = getAuthUser(req);
@@ -1399,8 +1400,7 @@ adminMessagesRouter.put("/:id/read", async (req: Request, res: Response) => {
 
     res.json({ success: true, message: "Message marked as read" });
   } catch (error) {
-    console.error("Error marking message as read:", error);
-    res.status(500).json({ error: "Server error" });
+    sendDbError(res, error, "Admin marking message as read", "Message not found");
   }
 });
 
@@ -1422,8 +1422,7 @@ adminMessagesRouter.put("/:id/unread", async (req: Request, res: Response) => {
 
     res.json({ success: true, message: "Message marked as unread" });
   } catch (error) {
-    console.error("Error marking message as unread:", error);
-    res.status(500).json({ error: "Server error" });
+    sendDbError(res, error, "Admin marking message as unread", "Message not found");
   }
 });
 
@@ -1444,8 +1443,7 @@ adminMessagesRouter.delete("/:id", async (req: Request, res: Response) => {
 
     res.json({ success: true, message: "Message deleted successfully" });
   } catch (error) {
-    console.error("Error deleting message:", error);
-    res.status(500).json({ error: "Server error" });
+    sendDbError(res, error, "Admin deleting message", "Message not found");
   }
 });
 

@@ -85,6 +85,9 @@ router.post("/", async (req: Request, res: Response) => {
     const level = await getPatientAccessLevel(u.id, u.role, patientId);
     if (!canEditCarePlanDefinition(level)) return res.status(403).json({ error: "Forbidden" });
 
+    const patient = await prisma.user.findUnique({ where: { id: String(patientId) }, select: { role: true } });
+    if (!patient || patient.role !== "PATIENT") return res.status(404).json({ error: "Patient not found" });
+
     let st: CarePlanStatus = CarePlanStatus.ACTIVE;
     if (status) {
       if (!PLAN_STATUSES.includes(status)) {

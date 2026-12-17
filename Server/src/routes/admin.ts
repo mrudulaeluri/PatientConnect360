@@ -5,6 +5,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAdmin } from "../middleware/requireRole";
+import { sendDbError } from "../lib/prismaErrors";
 import { AuditActionType, VisitStatus } from "@prisma/client";
 import { getAgencySettings } from "../lib/agencySettings";
 import {
@@ -221,8 +222,7 @@ router.patch("/assignments/:id", requireAdmin, async (req: Request, res: Respons
     });
     res.json({ assignment });
   } catch (e) {
-    console.error("Admin update assignment failed:", e);
-    res.status(500).json({ error: "Server error" });
+    sendDbError(res, e, "Admin update assignment", "Assignment not found");
   }
 });
 
@@ -243,8 +243,7 @@ router.delete("/assignments/:id", requireAdmin, async (req: Request, res: Respon
     });
     res.json({ ok: true });
   } catch (e) {
-    console.error("Admin delete assignment failed:", e);
-    res.status(500).json({ error: "Server error" });
+    sendDbError(res, e, "Admin delete assignment", "Assignment not found");
   }
 });
 

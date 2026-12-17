@@ -29,7 +29,9 @@
     "test:coverage": "jest --runInBand --coverage",
     "routes": "ts-node scripts/listRoutes.ts",
     "seed:fixtures": "ts-node scripts/seedFixtures.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "seed:scale": "ts-node scripts/seedScale.ts",
+    "bench": "ts-node scripts/benchEndpoints.ts"
   },
   "keywords": [],
   "author": "",

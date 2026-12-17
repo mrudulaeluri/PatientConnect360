@@ -1,0 +1,195 @@
+{
+  "commit": "ed45da0",
+  "measuredAt": "2026-12-17T04:45:03.901Z",
+  "iterations": 100,
+  "warmup": 5,
+  "machine": "Intel(R) Core(TM) Ultra 7 155H x22, 15 GB, win32",
+  "node": "v22.20.0",
+  "dataset": {
+    "patients": 3000,
+    "clinicians": 100,
+    "caregivers": 1500,
+    "visits": 60000,
+    "messages": 30000,
+    "documents": 10000,
+    "vitals": 60000
+  },
+  "results": [
+    {
+      "endpoint": "patient: visits",
+      "path": "/api/visits",
+      "status": 200,
+      "bytes": 25469,
+      "queries": 5,
+      "p50": 11,
+      "p95": 17.2,
+      "mean": 11.5,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: active medications",
+      "path": "/api/medications",
+      "status": 200,
+      "bytes": 2616,
+      "queries": 4,
+      "p50": 7.5,
+      "p95": 11.2,
+      "mean": 7.7,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: latest vitals",
+      "path": "/api/vitals/latest/:patientId",
+      "status": 200,
+      "bytes": 2568,
+      "queries": 23,
+      "p50": 7.4,
+      "p95": 13.5,
+      "mean": 8.3,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: records overview",
+      "path": "/api/records/overview",
+      "status": 200,
+      "bytes": 2943,
+      "queries": 17,
+      "p50": 27.5,
+      "p95": 49.9,
+      "mean": 29.2,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: schedule (4 weeks)",
+      "path": "/api/schedule",
+      "status": 200,
+      "bytes": 506,
+      "queries": 6,
+      "p50": 12.2,
+      "p95": 16.5,
+      "mean": 12.3,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: message inbox",
+      "path": "/api/simple-messages/inbox",
+      "status": 200,
+      "bytes": 939,
+      "queries": 4,
+      "p50": 8.3,
+      "p95": 15.4,
+      "mean": 9,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: conversation list",
+      "path": "/api/simple-messages/conversations",
+      "status": 200,
+      "bytes": 483,
+      "queries": 7,
+      "p50": 8.6,
+      "p95": 14.9,
+      "mean": 9.3,
+      "n": 100
+    },
+    {
+      "endpoint": "patient: messageable clinicians",
+      "path": "/api/simple-messages/assigned-clinicians",
+      "status": 200,
+      "bytes": 184,
+      "queries": 3,
+      "p50": 4.8,
+      "p95": 8.8,
+      "mean": 5.1,
+      "n": 100
+    },
+    {
+      "endpoint": "caregiver: overview",
+      "path": "/api/caregiver/overview",
+      "status": 200,
+      "bytes": 6554,
+      "queries": 12,
+      "p50": 11.8,
+      "p95": 18.7,
+      "mean": 12.7,
+      "n": 100
+    },
+    {
+      "endpoint": "clinician: worklist visits",
+      "path": "/api/visits",
+      "status": 200,
+      "bytes": 762776,
+      "queries": 5,
+      "p50": 77.9,
+      "p95": 106,
+      "mean": 82.9,
+      "n": 100
+    },
+    {
+      "endpoint": "clinician: schedule (4 weeks)",
+      "path": "/api/schedule",
+      "status": 200,
+      "bytes": 49615,
+      "queries": 108,
+      "p50": 141.9,
+      "p95": 196.4,
+      "mean": 144.3,
+      "n": 100
+    },
+    {
+      "endpoint": "clinician: assigned patients",
+      "path": "/api/simple-messages/assigned-patients",
+      "status": 200,
+      "bytes": 17290,
+      "queries": 3,
+      "p50": 9.3,
+      "p95": 14.3,
+      "mean": 10,
+      "n": 100
+    },
+    {
+      "endpoint": "clinician: message inbox",
+      "path": "/api/simple-messages/inbox",
+      "status": 200,
+      "bytes": 48640,
+      "queries": 4,
+      "p50": 23.9,
+      "p95": 34.3,
+      "mean": 25,
+      "n": 100
+    },
+    {
+      "endpoint": "admin: stats",
+      "path": "/api/admin/stats",
+      "status": 200,
+      "bytes": 556,
+      "queries": 14,
+      "p50": 862.9,
+      "p95": 1018.9,
+      "mean": 868.7,
+      "n": 100
+    },
+    {
+      "endpoint": "admin: analytics KPIs",
+      "path": "/api/admin/analytics",
+      "status": 200,
+      "bytes": 966,
+      "queries": 14,
+      "p50": 847.3,
+      "p95": 1037.6,
+      "mean": 768.8,
+      "n": 100
+    },
+    {
+      "endpoint": "admin: daily analytics",
+      "path": "/api/admin/daily-analytics",
+      "status": 200,
+      "bytes": 5322,
+      "queries": 3,
+      "p50": 104.9,
+      "p95": 137.4,
+      "mean": 106.6,
+      "n": 100
+    }
+  ]
+}

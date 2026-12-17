@@ -9,24 +9,29 @@ import {
 } from "../lib/privacySettings";
 import { uploadBufferToBlob, getBlobReadSasUrl, isAzureBlobConfigured } from "../storage/blob";
 import { randomUUID } from "crypto";
+import {
+  ALLOWED_UPLOAD_DESCRIPTION,
+  MAX_UPLOAD_BYTES,
+  detectAllowedType,
+  isAllowedDeclaredType,
+} from "../lib/fileType";
 
 const router = Router();
 router.use(requireAuth);
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
   fileFilter(_req, file, cb) {
-    const allowed =
-      /^(application\/pdf|image\/(jpeg|png|gif|webp)|text\/plain)$/i.test(file.mimetype) ||
-      /\.(pdf|jpg|jpeg|png|gif|webp|txt)$/i.test(file.originalname);
-    if (!allowed) {
-      cb(new Error("Unsupported file type"));
+    if (!isAllowedDeclaredType(file.originalname, file.mimetype)) {
+      cb(new UnsupportedTypeError());
       return;
     }
     cb(null, true);
   },
 });
+
+class UnsupportedTypeError extends Error {}
 
 function actor(req: Request): { id: string; role: string } {
   return (req as any).user;
@@ -98,20 +103,19 @@ router.get("/", async (req: Request, res: Response) => {
 // POST /api/patient-documents (multipart: file, patientId, docType)
 router.post("/", (req: Request, res: Response, next) => {
   upload.single("file")(req, res, (err) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ error: `File is larger than ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB` });
+    }
+    if (err instanceof UnsupportedTypeError) {
+      return res.status(415).json({ error: `Unsupported file type. Allowed: ${ALLOWED_UPLOAD_DESCRIPTION}` });
+    }
     if (err) {
-      return res.status(400).json({ error: err.message || "Upload failed" });
+      return res.status(400).json({ error: "Upload failed" });
     }
     next();
   });
 }, async (req: Request, res: Response) => {
   try {
-    if (!isAzureBlobConfigured()) {
-      return res.status(503).json({
-        error:
-          "File storage is not configured. Set AZURE_STORAGE_CONNECTION_STRING on the server to enable uploads.",
-      });
-    }
-
     const u = actor(req);
     const file = req.file;
     const patientId = String(req.body?.patientId || "").trim();
@@ -125,6 +129,20 @@ router.post("/", (req: Request, res: Response, next) => {
     const level = await getPatientAccessLevel(u.id, u.role, patientId);
     if (!canManageDocuments(level)) return res.status(403).json({ error: "Forbidden" });
 
+    const contentType = detectAllowedType(file.originalname, file.mimetype, file.buffer);
+    if (!contentType) {
+      return res.status(415).json({
+        error: `File content does not match its type. Allowed: ${ALLOWED_UPLOAD_DESCRIPTION}`,
+      });
+    }
+
+    if (!isAzureBlobConfigured()) {
+      return res.status(503).json({
+        error:
+          "File storage is not configured. Set AZURE_STORAGE_CONNECTION_STRING on the server to enable uploads.",
+      });
+    }
+
     const docId = randomUUID();
     const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 180) || "upload";
     const container = defaultContainer();
@@ -134,7 +152,7 @@ router.post("/", (req: Request, res: Response, next) => {
       containerName: container,
       blobPath,
       buffer: file.buffer,
-      contentType: file.mimetype || "application/octet-stream",
+      contentType,
     });
 
     const row = await prisma.patientDocument.create({
@@ -144,7 +162,7 @@ router.post("/", (req: Request, res: Response, next) => {
         uploadedByUserId: u.id,
         docType,
         filename: file.originalname.slice(0, 500),
-        contentType: file.mimetype.slice(0, 200),
+        contentType,
         blobUrl,
         blobPath,
         blobContainer: container,
@@ -207,19 +225,19 @@ router.patch("/:id", async (req: Request, res: Response) => {
 // POST /api/patient-documents/:id/download-url
 router.post("/:id/download-url", async (req: Request, res: Response) => {
   try {
-    if (!isAzureBlobConfigured()) {
-      return res.status(503).json({
-        error:
-          "File storage is not configured. Downloads require AZURE_STORAGE_CONNECTION_STRING on the server.",
-      });
-    }
-
     const u = actor(req);
     const doc = await prisma.patientDocument.findUnique({ where: { id: req.params.id } });
     if (!doc) return res.status(404).json({ error: "Document not found" });
 
     const ok = await canReadPatientDocument(u.id, u.role, doc);
     if (!ok) return res.status(403).json({ error: "Forbidden" });
+
+    if (!isAzureBlobConfigured()) {
+      return res.status(503).json({
+        error:
+          "File storage is not configured. Downloads require AZURE_STORAGE_CONNECTION_STRING on the server.",
+      });
+    }
 
     const expiresMinutes = Math.min(
       60,

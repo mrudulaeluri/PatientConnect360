@@ -85,7 +85,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
   } catch (e: any) {
     console.error("create onboarding invitation error:", e);
     if (e.message === "Failed to generate unique invitation code") {
-      return res.status(500).json({ error: e.message });
+      return res.status(500).json({ error: "Failed to generate unique invitation code" });
     }
     res.status(500).json({ error: "Server error" });
   }
@@ -215,8 +215,7 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
     res.json({ invitation: updated });
   } catch (e: unknown) {
     console.error("revoke onboarding invitation error:", e);
-    const errorMessage = e instanceof Error && e.message ? e.message : "Server error";
-    res.status(500).json({ error: errorMessage });
+    res.status(500).json({ error: "Server error" });
   }
 });
 

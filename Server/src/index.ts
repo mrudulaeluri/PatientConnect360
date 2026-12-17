@@ -8,8 +8,7 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./auth";
 import passwordResetRoutes from "./passwordReset";
 import adminRoutes from "./routes/admin";
-import messagesRoutes from "./routes/messages_fixed";
-import simpleMessagesRoutes from "./routes/simpleMessages";
+import { messagesRouter, adminMessagesRouter } from "./routes/messages";
 import visitRoutes from "./routes/visits";
 import medicationRoutes from "./routes/medications";
 import vitalRoutes from "./routes/vitals";
@@ -33,7 +32,6 @@ import onboardingInvitationRoutes from "./routes/onboardingInvitations";
 
 // Feature 2 imports
 import notificationRoutes from "./routes/notifications";
-import messageUpgradeRoutes from "./routes/messageUpgrades";
 import { startReminderScheduler } from "./jobs/visitReminders";
 import scheduleRouter from "./routes/schedule";
 
@@ -103,8 +101,8 @@ app.use("/api/visits", visitPrepTaskRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/password-reset", passwordResetRoutes);
 app.use("/api/admin", adminRoutes);
-app.use("/api/messages", messagesRoutes);
-app.use("/api/simple-messages", simpleMessagesRoutes);
+app.use("/api/messages", adminMessagesRouter);
+app.use("/api/simple-messages", messagesRouter);
 app.use("/api/visits", visitRoutes);
 app.use("/api/medications", medicationRoutes);
 app.use("/api/vitals", vitalRoutes);
@@ -129,8 +127,6 @@ app.use("/api/patients", patientPrivacyRoutes);
 // Feature 2 routes
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/schedule", scheduleRouter);
-// Message upgrades merged into existing messages routes to avoid collision
-app.use("/api/messages-v2", messageUpgradeRoutes);
 app.use("/api/hep", hepRoutes);
 app.use("/api/records", recordsOverviewRoutes);
 app.use("/api/onboarding-invitations", onboardingInvitationRoutes);

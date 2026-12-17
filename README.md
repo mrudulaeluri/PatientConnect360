@@ -1,119 +1,92 @@
 # PatientConnect360
 
 [![CI](https://github.com/mrudulaeluri29/PatientConnect360/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mrudulaeluri29/PatientConnect360/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React 19](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Express 5](https://img.shields.io/badge/Express_5-000000?logo=express&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 
-PatientConnect360 is a healthcare portal monorepo centered on a **web application** and a shared **Node/Express backend** for home-health style workflows. It supports four primary roles:
+**A patient portal for home health care: "MyChart for home health."**
 
-- **Patient**
-- **Caregiver / MPOA**
-- **Clinician**
-- **Administrator**
-
-
----
-
-## Original Product Concept and Positioning
-
-PatientConnect360 was originally conceived as **“MyChart for Home Health”**: a patient- and family-facing portal that extends hospital-style transparency into the post-discharge home-health setting.
-
-The founding concept is that patients often lose digital visibility once care transitions from hospitals and clinics into home health. Traditional portals such as MyChart and Healow provide access to records, appointments, and provider messaging in clinical settings, but that transparency usually stops once care moves into the home. Home-health agencies then fall back on fragmented systems, phone calls, paper instructions, and manual updates.
-
-PatientConnect360 is intended to close that gap by giving patients, families, caregivers, clinicians, and agencies a shared digital surface for:
-
-- care plan visibility
-- visit schedule transparency
-- therapy and recovery progress visibility
-- secure communication
-- role-based family/caregiver participation
-
-At the concept level, the platform is meant to act as a **continuity-of-care bridge** between hospital discharge and in-home care delivery.
+When a patient leaves the hospital and continues care at home, they usually lose the digital visibility a hospital portal gave them. Schedules change by phone call, care plans live on paper, and families are left out of the loop. PatientConnect360 gives patients, their families, clinicians and the home-health agency one shared, secure place for visit schedules, care plans, recovery progress, documents and messages.
 
 ---
 
-## Target Users and Market Context
+## At a glance
 
-The original concept materials describe a layered audience:
-
-### Primary users
-- Home-health patients
-- Families / MPOAs
-- Caregivers who need real-time updates and reliable communication
-
-### Secondary users
-- Home-health clinicians such as nurses, therapists, and aides who benefit from a secure, structured patient-facing communication channel
-
-### Tertiary stakeholders
-- Home-health agencies and administrators
-- Physicians and oversight stakeholders who need visibility into communication, satisfaction, compliance, and care coordination
-
-### Market thesis from the concept docs
-- The U.S. home-health market includes thousands of agencies and millions of patients annually.
-- The aging population will continue increasing demand for home-health support.
-- The core business thesis is that there is no dominant home-health equivalent of **MyChart / Healow** for patients and families today.
-
-## Concept Feature Pillars
-
-The original concept overview emphasized these major product pillars:
-
-- **Care Plan Access** — patient/family visibility into care plans, goals, and medication-related information
-- **Visit Schedule Transparency** — real-time schedule visibility with immediate updates for reschedules, cancellations, and delays
-- **Therapy Progress Tracking** — patient-friendly progress indicators and milestone-style recovery visibility
-- **Secure Messaging** — HIPAA-aligned two-way communication between patients/families and care teams
-- **Role-Based Access Controls** — especially for caregivers and MPOAs
-- **Mobile + Web Access** — conceptually designed for patient-friendly access across devices, even though the current authoritative implementation is web-first
-- **SDK / White-Label Architecture** — long-term ability to integrate with or be embedded into agency/EMR ecosystems
-
+| | |
+|---|---|
+| **What it is** | A full-stack, multi-role web application: React 19 web app, Express 5 REST API, PostgreSQL via Prisma |
+| **Users** | Four roles: patients, family caregivers (MPOA), clinicians and agency administrators |
+| **Size** | 130 API routes · 37 database models · 24 migrations · 30 pages and 33 shared components |
+| **Quality** | 1,091 automated tests in 26 suites, 70.47% line coverage, run on every push by GitHub Actions |
+| **Security** | Every route checked against every role, plus 240 cross-patient access (IDOR) tests |
+| **Performance** | Benchmarked on 3,000 patients and 60,000 visits; slowest admin endpoint went from 863 ms to 17 ms (p50) |
+| **Run it** | `docker compose up --build`; no API keys needed |
 
 ---
 
-## Concept-Driven Onboarding Intent
+## Contents
 
-The original registration-flow materials are especially important because they explain why Feature 1 is structured the way it is.
-
-### Patient onboarding intent
-The concept docs describe patient registration as:
-
-1. invitation or redemption code
-2. account creation
-3. OTP verification
-4. consent capture
-5. communication preference selection
-6. access to the patient dashboard
-
-### Clinician onboarding intent
-The concept docs describe clinician registration as invitation-driven and more structured than ordinary self-signup, including:
-
-- invitation / redemption code
-- employment details
-- personal details
-- OTP verification
-- consent capture
-- communication preferences
-
-### Admin onboarding intent
-The concept docs describe admin onboarding as invitation-driven, including:
-
-- invitation code
-- OTP / 2FA verification
-- organization setup details
-- role/security defaults
-- consent capture
-- communication preferences
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Architecture](#architecture)
+- [Roles and access control](#roles-and-access-control)
+- [Security](#security)
+- [Testing and CI](#testing-and-ci)
+- [Performance](#performance)
+- [Third-party integrations](#third-party-integrations)
+- [Project structure](#project-structure)
+- [Developer reference](#developer-reference)
+- [Known limitations](#known-limitations)
+- [Product background](#product-background)
 
 ---
 
-## Run it with one command
+## Features
 
-Requires Docker. From a fresh clone:
+**For patients**
+- Dashboard with upcoming visits, active medications and latest vitals
+- Calendar of visits with prep tasks ("have your medication list ready"), plus requests to book, reschedule or cancel
+- Care plan with problems, goals and interventions; patients record their own progress and check-ins
+- Home exercise program with completion tracking, and a therapy progress view
+- Medical documents, secure messaging with the care team, and in-app notifications
+- Privacy controls that decide what family caregivers can see
+
+**For family caregivers**
+- Join through an invitation code from the patient
+- Overview, schedule, alerts and progress for each linked patient, limited by that patient's privacy settings
+
+**For clinicians**
+- Worklist and schedule of assigned patients; availability submitted for admin approval
+- Vitals, medications, care plans, exercise assignments and documents for their patients
+- Visit documentation, with completion blocked until notes meet a minimum standard
+
+**For agency administrators**
+- KPI dashboard: visits per week, cancellation and reschedule rates, daily active users, family feedback
+- User management, patient–clinician assignments, visit request review and availability approval
+- Invitation-based onboarding, searchable and exportable audit log, agency branding and settings
+
+**Platform**
+- Signup verified with one-time codes, password reset, account lockout and rate limiting
+- Visit reminders by email and SMS from a background scheduler
+- Audit logging of sensitive actions
+
+---
+
+## Quick start
+
+Requires [Docker](https://docs.docker.com/get-docker/). From a fresh clone:
 
 ```bash
 docker compose up --build
 ```
 
-- Web app: http://localhost:8080
-- API: http://localhost:4000
+Then open **http://localhost:8080**. The API runs at http://localhost:4000.
 
-Compose starts Postgres, applies every migration, seeds one account per role, then starts the API and the web app. nginx serves the web build and proxies `/api`, so the session cookie stays on one origin.
+Compose starts PostgreSQL, applies every migration, seeds one account per role, and starts the API and the web app. Sign in with any of these accounts (local only):
 
 | Role | Username | Password |
 |---|---|---|
@@ -122,24 +95,22 @@ Compose starts Postgres, applies every migration, seeds one account per role, th
 | Patient | `fx_patient` | `Fixture!Pass2026` |
 | Caregiver (linked to `fx_patient`) | `fx_caregiver` | `Fixture!Pass2026` |
 
-These accounts exist only in your local database. To also load the benchmark dataset, use `SEED_SCALE=0.1 docker compose up --build` (10%) or `SEED_SCALE=1` (full size).
+To explore with realistic volume, load the benchmark dataset: `SEED_SCALE=0.1 docker compose up --build` (10%) or `SEED_SCALE=1` (full size).
 
-No real keys are needed. Without them:
+No external API keys are needed. Signup codes use the fixed development code `246810`, emails are skipped, and document upload reports that storage is not configured. See [Third-party integrations](#third-party-integrations) to turn them on.
 
-- **Signup codes** use a fixed dev code, `246810`.
-- **Emails** (reminders, invitations, password reset) are skipped.
-- **Document upload and download** returns `503 storage is not configured`; the document list still works.
+<details>
+<summary><b>Run without Docker</b></summary>
 
-To enable an integration, set its variables in the environment you run `docker compose` from (see [Integrations](#integrations)).
-
-### Without Docker
+Requires Node.js 22 and PostgreSQL.
 
 ```bash
-npm run setup                      # installs Server and Client/web
-cp Server/.env.example Server/.env # set DATABASE_URL and JWT_SECRET (32+ characters)
+npm run setup                       # installs Server and Client/web dependencies
+cp Server/.env.example Server/.env  # set DATABASE_URL and JWT_SECRET (32+ characters)
 cd Server && npx prisma migrate deploy && npm run seed:fixtures
-cd .. && npm run dev               # API on :4000, web on :5173
+cd .. && npm run dev                # API on :4000, web app on :5173
 ```
+</details>
 
 ---
 
@@ -151,7 +122,7 @@ flowchart LR
     W["Client/web<br/>React 19 + Vite + TypeScript"]
   end
   subgraph Server["Server (Express 5 + TypeScript)"]
-    MW["Middleware<br/>CORS allow-list, JSON 1 MB limit,<br/>rate limits, requireAuth / requireRole"]
+    MW["Middleware<br/>CORS allow-list, body limits,<br/>rate limits, requireAuth / requireRole"]
     R["Route modules<br/>(130 routes)"]
     ACC["lib/patientAccess<br/>SELF · CAREGIVER · CLINICIAN · ADMIN · NONE"]
     SCH["Reminder scheduler"]
@@ -171,143 +142,147 @@ flowchart LR
   R -. "optional, SAS download URLs" .-> AZ
 ```
 
-| Part | Where | Notes |
-|---|---|---|
-| Web app | `Client/web` | 30 page files and 33 component files (`.tsx`) |
-| API | `Server/src` | 130 routes (`npm run routes --prefix Server` prints them) |
-| Database schema | `Server/prisma/schema.prisma` | 37 models, 24 migrations |
-| Mobile | `Client/mobile` | **Early prototype.** React Native + Expo. It is not kept in step with the API or covered by tests or CI. |
+| Layer | Technology |
+|---|---|
+| Web app | React 19, TypeScript, Vite, React Router, Axios, Recharts |
+| API | Node.js 22, Express 5, TypeScript, express-rate-limit, Multer |
+| Data | PostgreSQL 16, Prisma ORM 6 |
+| Auth | JWT in httpOnly cookies, bcrypt |
+| Integrations | Twilio Verify, SendGrid, Azure Blob Storage (all optional) |
+| Testing | Jest, ts-jest, Supertest, k6 |
+| Delivery | Docker Compose, nginx, GitHub Actions |
+
+**Design choices worth noting**
+
+- **One place decides patient access.** Every patient-scoped route asks `lib/patientAccess.ts` for the caller's relationship to the patient instead of checking roles ad hoc.
+- **Same-origin deployment.** nginx serves the web build and proxies `/api`, so the session cookie stays first-party.
+- **Integrations degrade gracefully.** Each third-party service is optional, so the whole app runs locally and in CI without credentials.
 
 ---
 
-## Roles and the access model
+## Roles and access control
 
 | Role | Who | Can see |
 |---|---|---|
 | Patient | The person receiving care | Their own visits, care plan, medications, vitals, documents and messages |
-| Caregiver / MPOA | Family member linked by the patient's invitation code | Patients they are linked to. Documents and care plan only if the patient allows it in privacy settings. |
+| Caregiver / MPOA | Family member linked by the patient's invitation code | Patients they are linked to. Documents and care plan only if the patient allows it. |
 | Clinician | Nurse or therapist | Patients an admin has assigned to them |
-| Admin | Agency staff | Everything in the agency: users, assignments, visit requests, audit log, settings |
+| Admin | Agency staff | The whole agency: users, assignments, visit requests, audit log, settings |
 
-Every patient-scoped route resolves the caller's relationship to the patient in `Server/src/lib/patientAccess.ts`. The result is `SELF`, `CAREGIVER`, `CLINICIAN`, `ADMIN` or `NONE`, and `NONE` is always refused.
+Every patient-scoped request resolves to one access level: `SELF`, `CAREGIVER`, `CLINICIAN`, `ADMIN` or `NONE`. `NONE` is always refused.
 
 **Example:** `GET /api/records/overview?patientId=P`
+
 - Patient P gets their overview.
-- P's linked caregiver gets it, minus the care plan and documents if P turned those off.
+- P's linked caregiver gets it, minus the care plan and documents if P has turned those off.
 - P's assigned clinician gets everything, including documents hidden from the patient.
-- Any other patient, any unlinked caregiver and any clinician not assigned to P gets `403`.
+- Any other patient, any unlinked caregiver, and any clinician not assigned to P gets `403 Forbidden`.
 
-The full rule set is declared in one place: [`Server/src/__tests__/authz/accessMatrix.ts`](Server/src/__tests__/authz/accessMatrix.ts) lists all 130 routes and which of `anon`, `patient`, `caregiver`, `clinician` and `admin` may call each one. The test suite fails if a route is added to the server without an entry there.
+The rules for all 130 routes are declared in one file, [`accessMatrix.ts`](Server/src/__tests__/authz/accessMatrix.ts), and enforced by tests. Adding a route without declaring who may call it fails the build.
 
----
+### A refused request, on purpose
 
-## Security model
-
-| Area | What the code does |
-|---|---|
-| Sessions | JWT (HS256 only) in an `httpOnly` cookie named `auth`. `SameSite=Lax` locally; `Secure` + `SameSite=None` in production. 7 days, or 30 days with "remember me". |
-| Secret | The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. There is no fallback secret. Signing and verification live in one helper, `Server/src/lib/authToken.ts`. |
-| Passwords | bcrypt. At least 10 characters with upper case, lower case and a symbol, enforced on the server for signup and reset. Accounts lock for 15 minutes after 5 failed logins. |
-| Rate limits | Per IP and account. Login: 10 failed attempts per 15 min, 100 per IP per 15 min. Signup code send: 5 per 15 min. Code verify: 10 per 15 min. Signup: 20 per hour. Invitation-code lookups: 30 per 15 min. Signup codes lock after 3 wrong tries, reset codes after 5. |
-| Password reset | Same response whether or not the email exists. Single-use codes. |
-| Self-registration | Clinician and admin signups need an invitation code. The direct `/api/auth/register` endpoint is disabled in production and never creates admins. |
-| Uploads | 15 MB limit. Extension, declared MIME type and file signature must all agree. Allowed: PDF, JPEG, PNG, GIF, WebP and plain text. |
-| CORS | Explicit allow-list (`CORS_ORIGINS`, comma-separated). `localhost` origins are allowed only outside production. Rejected origins get `403`. |
-| Errors | Database and library errors are logged on the server. Clients get a generic message: missing records `404`, oversized bodies `413`, anything unexpected `500 Server error`. |
-| Secrets in git | Credentials files are git-ignored, and `Server/.env.example` documents the variables. See [Known limitations](#known-limitations) about history. |
-
----
-
-## Measured results
-
-Every number below comes from a script in this repository and can be rerun with the command shown. Raw output is in [`Server/perf/results`](Server/perf/results).
-
-### Tests and coverage
-
-| Measure | Value | Command |
-|---|---|---|
-| Test suites | 26 | `cd Server && npm run test:coverage` |
-| Tests | 1,091 (all passing) | same |
-| Line coverage (`Server/src`, excluding tests, scripts and seed data) | 70.47% | same |
-| Statement / branch / function coverage | 69.79% / 53.32% / 82.26% | same |
-| Access matrix: routes × roles checked | 130 routes × 5 roles | `npx jest src/__tests__/authz/accessMatrix.test.ts` |
-| Cross-patient (IDOR) cases | 240 | `npx jest src/__tests__/authz/crossPatient.test.ts` |
-
-The tests need a reachable Postgres. They create a throwaway database, migrate it, seed every role and drop it afterwards. Set `TEST_DATABASE_URL` if yours is not `postgresql://postgres:postgres@localhost:5432/postgres`. The coverage figures are from the CI run of commit `0cded5b`.
-
-### Dataset
-
-`npm run seed:scale --prefix Server` (defaults). Counts are read back from the database at the end of the run:
-
-| Rows | Count |
-|---|---:|
-| Agencies | 1 |
-| Clinicians | 100 |
-| Patients | 3,000 |
-| Caregivers (each linked to 2 patients) | 1,500 |
-| Visits (150 days back to 30 days ahead) | 60,000 |
-| Messages (in 4,500 conversations) | 30,000 |
-| Documents (metadata only) | 10,000 |
-| Vital signs | 60,000 |
-| Medications | 12,000 |
-| Care plans / care plan items | 3,000 / 12,000 |
-
-### Endpoint latency before and after the query fixes
+An unlinked caregiver signs in and asks for another patient's records:
 
 ```bash
-cd Server
-DATABASE_URL=postgresql://... npm run seed:scale
-DATABASE_URL=postgresql://... npm run bench -- --iterations=100 --out=perf/results/bench-after.json
+curl -s -c jar -H 'Content-Type: application/json' \
+  -d '{"emailOrUsername":"fx_caregiver_unlinked","password":"Fixture!Pass2026"}' \
+  http://localhost:8080/api/auth/login
+
+curl -s -b jar http://localhost:8080/api/vitals/latest/<fx_patient's id>
+# {"error":"Forbidden"}   (HTTP 403)
 ```
 
-- "Before" is commit `ed45da0`, run without the indexes added in migration `20261216010000_dashboard_query_indexes`. "After" is commit `1200904`.
-- Both ran back to back on the same database: 100 sequential requests per endpoint after 5 warm-up requests, one request in flight at a time.
-- The app runs in-process and is called over local HTTP, so the timings are server latency, not browser timings.
-- Machine: Intel Core Ultra 7 155H (22 threads), 15 GB RAM, Windows 11, Node 22.20, Postgres 16 in Docker.
+`fx_patient`'s id can be read with `docker compose exec db psql -U postgres -d pc360 -c "select id from \"User\" where username='fx_patient'"`.
 
-Endpoints whose code or queries changed:
+The security audit found that this exact request used to return the patient's vitals; commit `ca1b90f` fixed it. The test that now guards it, along with similar cases, runs with:
 
-| Endpoint | Route | p50 before | p95 before | p50 after | p95 after | SQL queries before → after |
-|---|---|---:|---:|---:|---:|---:|
-| Admin stats | `/api/admin/stats` | 862.9 ms | 1018.9 ms | 16.7 ms | 20.9 ms | 14 → 23 |
-| Admin analytics KPIs | `/api/admin/analytics` | 847.3 ms | 1037.6 ms | 16.8 ms | 20.8 ms | 14 → 23 |
-| Clinician schedule (4 weeks, with prep tasks) | `/api/schedule` | 141.9 ms | 196.4 ms | 21.4 ms | 30.9 ms | 108 → 6 |
-| Patient schedule (4 weeks, with prep tasks) | `/api/schedule` | 12.2 ms | 16.5 ms | 8.7 ms | 14.2 ms | 6 → 6 |
-| Records overview | `/api/records/overview` | 27.5 ms | 49.9 ms | 11.7 ms | 27.1 ms | 17 → 11 |
-| Latest vitals | `/api/vitals/latest/:patientId` | 7.4 ms | 13.5 ms | 8.8 ms | 16.1 ms | 23 → 5 |
-| Admin daily analytics | `/api/admin/daily-analytics` | 104.9 ms | 137.4 ms | 86.4 ms | 145.9 ms | 3 → 3 |
+```bash
+cd Server && npx jest src/__tests__/authz/crossPatient.test.ts -t "latest vitals"
+```
 
-How to read these:
+---
 
-- **Admin stats and analytics** used to load every visit and message from the last 90 days into memory to count them. They now count in the database. That takes more queries, but each one is small.
-- **The schedule** ran one prep-task query per visit.
-- **Latest vitals** now uses a fifth of the queries, but its latency did not measurably change at this data size. The difference is within run-to-run noise.
-- **Daily analytics** still scans visits by date. Its p50 improved and its p95 did not.
+## Security
 
-The remaining endpoints were not changed; their numbers are in [`bench-after.json`](Server/perf/results/bench-after.json). Sending a message (`POST /api/simple-messages/send`) was also changed, to stop loading every conversation the sender has, but it is not benchmarked.
+| Area | Implementation |
+|---|---|
+| Sessions | JWT signed with HS256 only, in an `httpOnly` cookie. `SameSite=Lax` locally; `Secure` and `SameSite=None` in production. 7 days, or 30 with "remember me". |
+| Secrets | The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. There is no fallback secret, and one helper ([`authToken.ts`](Server/src/lib/authToken.ts)) does all signing and verification. |
+| Passwords | bcrypt hashing. At least 10 characters with upper case, lower case and a symbol, enforced on the server. Accounts lock for 15 minutes after 5 failed logins. |
+| Rate limiting | Login: 10 failed attempts per account and 100 requests per IP, each per 15 minutes. Code sends: 5 per 15 min. Code checks: 10 per 15 min. Signups: 20 per hour. Invitation-code lookups: 30 per 15 min. Signup codes lock after 3 wrong tries, reset codes after 5. |
+| Account privacy | Password reset gives the same response whether or not the email exists. Reset codes are single-use. |
+| Onboarding | Clinician and admin signups require an invitation code. The direct register endpoint is disabled in production and never creates admins. |
+| File uploads | 15 MB limit. The file extension, declared type and actual file contents must agree. Allowed: PDF, JPEG, PNG, GIF, WebP and plain text. |
+| CORS | Explicit allow-list (`CORS_ORIGINS`); localhost is allowed only in development. Other origins get `403`. |
+| Error handling | Database and library errors are logged on the server only. Clients receive generic messages (`404`, `413`, `500 Server error`). |
+
+---
+
+## Testing and CI
+
+| Measure | Value |
+|---|---|
+| Test suites / tests | 26 / 1,091, all passing |
+| Line coverage | 70.47% |
+| Statement / branch / function coverage | 69.79% / 53.32% / 82.26% |
+| Access-control matrix | 130 routes × 5 roles (signed out, patient, caregiver, clinician, admin) |
+| Cross-patient (IDOR) cases | 240 |
+
+Coverage is measured over `Server/src`, excluding tests, scripts and seed data, and the figures are from the CI run of commit `0cded5b`. Reproduce them with `cd Server && npm run test:coverage`.
+
+What the suites cover:
+
+- **Access matrix:** every route as every role. Denied roles must get `401` or `403`; allowed roles must get through without an error.
+- **Cross-patient access:** patients, caregivers and clinicians reaching for records they have no relationship to. Responses must not contain any of the target's data, and writes must leave the database unchanged.
+- **Authentication:** cookie flags, expired, tampered, re-signed and unsigned tokens, role checks, startup secret validation, lockout and rate limits.
+- **Signup codes and password reset:** password policy, attempt limits, single-use codes, no account enumeration.
+- **Documents:** content checks (for example, an executable renamed to `.pdf`), size limits, who may upload, and caregiver consent.
+- **Feature suites:** consent settings, care plans, records overview, therapy progress, scheduling, reminders, notifications, prep tasks and admin analytics.
+
+The test run is self-contained: it creates a throwaway PostgreSQL database, applies all migrations, seeds a user for every role, and drops the database afterwards.
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every push and pull request:
+
+- **Server:** build, then the full test suite with coverage, against a PostgreSQL 16 service.
+- **Web app:** type check, lint and production build.
+
+---
+
+## Performance
+
+All numbers below come from scripts in this repository. Raw results are in [`Server/perf/results`](Server/perf/results).
+
+### Test dataset
+
+Seeded with `npm run seed:scale` (sizes are configurable): 1 agency, 100 clinicians, 3,000 patients, 1,500 caregivers, 60,000 visits, 30,000 messages in 4,500 conversations, 10,000 document records, 60,000 vital signs, 12,000 medications, and 3,000 care plans with 12,000 items.
+
+### Query optimization
+
+I turned on Prisma query logging and profiled the dashboard and records endpoints. That surfaced N+1 query patterns and analytics that loaded tens of thousands of rows into memory just to count them. The fixes moved counting into SQL, batched the per-row queries, and added composite indexes.
+
+| Endpoint | p50 before | p50 after | p95 before | p95 after | SQL queries |
+|---|---:|---:|---:|---:|---:|
+| Admin stats | 862.9 ms | **16.7 ms** | 1018.9 ms | **20.9 ms** | 14 → 23 |
+| Admin analytics | 847.3 ms | **16.8 ms** | 1037.6 ms | **20.8 ms** | 14 → 23 |
+| Clinician schedule | 141.9 ms | **21.4 ms** | 196.4 ms | **30.9 ms** | 108 → 6 |
+| Records overview | 27.5 ms | **11.7 ms** | 49.9 ms | **27.1 ms** | 17 → 11 |
+| Patient schedule | 12.2 ms | 8.7 ms | 16.5 ms | 14.2 ms | 6 → 6 |
+| Latest vitals | 7.4 ms | 8.8 ms | 13.5 ms | 16.1 ms | 23 → 5 |
+| Admin daily analytics | 104.9 ms | 86.4 ms | 137.4 ms | 145.9 ms | 3 → 3 |
+
+How to read the table:
+
+- **Admin stats and analytics** now run more queries, but each one is a small aggregate instead of a full table read. They are about 50× faster.
+- **The clinician schedule** previously ran one query per visit.
+- **Latest vitals** now uses a fifth of the queries, but its latency change is within run-to-run noise at this data size.
+- **Daily analytics** improved only at p50; see [Known limitations](#known-limitations).
+
+**How these were measured:** 100 sequential requests per endpoint after 5 warm-up requests. "Before" is commit `ed45da0` without the new indexes; "after" is commit `1200904`. Both ran back to back on the same database. Reproduce with `npm run seed:scale` followed by `npm run bench -- --iterations=100` (in `Server/`).
 
 ### Load test (k6)
 
-```bash
-# terminal 1: API against the scale database, with rate limits raised (all virtual users share one IP)
-cd Server && npm run build
-DATABASE_URL=postgresql://... JWT_SECRET=<32+ chars> RATE_LIMIT_MULTIPLIER=1000 \
-  DISABLE_REMINDER_SCHEDULER=true NODE_ENV=production PORT=4100 node dist/index.js
-
-# terminal 2: k6 from Docker
-cd Server
-docker run --rm -v "$PWD/perf:/perf" -e BASE_URL=http://host.docker.internal:4100 grafana/k6 run /perf/k6/load.js
-```
-
-The script is [`Server/perf/k6/load.js`](Server/perf/k6/load.js). Each iteration of a virtual user:
-
-- loads a patient dashboard (visits, active medications, latest vitals), the records overview, a four-week schedule and the message inbox as one of 50 patients;
-- loads the worklist as one of 10 clinicians;
-- loads admin KPIs on every 10th iteration.
-
-Alongside, a separate scenario signs in 2 new users per second.
-
-The run used 20 virtual users for 60 seconds, with k6 and the API on the same laptop as above:
+The test uses 20 concurrent virtual users for 60 seconds. They browse patient dashboards, records, schedules and messages, the clinician worklist and admin KPIs, while 2 new users sign in every second.
 
 | Endpoint | Requests | Req/s | p50 | p95 | Errors |
 |---|---:|---:|---:|---:|---:|
@@ -322,83 +297,134 @@ The run used 20 virtual users for 60 seconds, with k6 and the API on the same la
 | Admin KPIs | 160 | 2.4 | 323.9 ms | 531.2 ms | 0.00% |
 | **All requests** | **10,674** | **159.6** | **39.3 ms** | **477.8 ms** | **0.00%** |
 
-Results are in [`k6-summary.json`](Server/perf/results/k6-summary.json). The clinician worklist calls `GET /api/visits`, which returns a clinician's full visit history: 745 KB for 600 visits at this scale. Under load it is the slowest call, and because Node serializes the response on its single thread, it probably also delays the requests queued behind it. This is listed under known limitations.
+The script is [`Server/perf/k6/load.js`](Server/perf/k6/load.js), run through the `grafana/k6` Docker image. Full instructions are in [Developer reference](#developer-reference).
+
+**Test environment:** one laptop (Intel Core Ultra 7 155H, 15 GB RAM, Windows 11, Node 22, PostgreSQL 16 in Docker), with the load generator, API and database on the same machine. These figures show relative improvement and rough capacity, not production capacity.
 
 ---
 
-## A refused request, on purpose
+## Third-party integrations
 
-An unlinked caregiver signs in and asks for another patient's vitals and records:
+All integrations are optional, and the app runs fully without them.
 
-```bash
-curl -s -c jar -H 'Content-Type: application/json' \
-  -d '{"emailOrUsername":"fx_caregiver_unlinked","password":"Fixture!Pass2026"}' \
-  http://localhost:8080/api/auth/login
-curl -s -b jar http://localhost:8080/api/vitals/latest/<fx_patient's id>
-# {"error":"Forbidden"}   (HTTP 403)
-curl -s -b jar "http://localhost:8080/api/records/overview?patientId=<fx_patient's id>"
-# {"error":"Forbidden"}   (HTTP 403)
+| Service | Purpose | Without credentials |
+|---|---|---|
+| **Twilio Verify** | One-time codes at signup; SMS visit reminders | A fixed development code is accepted (outside production only) |
+| **SendGrid** | Visit reminders, invitation emails, password-reset codes | Emails are skipped and a warning is logged |
+| **Azure Blob Storage** | Stores patient documents; issues short-lived signed download links | Upload and download return `503`; listing still works |
+
+The environment variables are documented in [`Server/.env.example`](Server/.env.example).
+
+---
+
+## Project structure
+
+```text
+PatientConnect360/
+├── Client/
+│   ├── web/                  # React 19 + Vite web app (the product)
+│   │   └── src/
+│   │       ├── pages/        # Role dashboards, login, signup flows
+│   │       ├── components/   # Shared UI: calendar, care plan, documents, admin panels
+│   │       ├── api/          # Typed API clients
+│   │       └── auth/, branding/, contexts/   # Session, agency branding and toast providers
+│   └── mobile/               # Early React Native prototype (see Known limitations)
+├── Server/
+│   ├── prisma/               # Schema and 24 migrations
+│   ├── src/
+│   │   ├── routes/           # REST route modules
+│   │   ├── lib/              # Access control, scheduling, KPIs, file checks, tokens
+│   │   ├── middleware/       # Auth, roles, rate limits
+│   │   └── __tests__/        # Jest suites (authz, focused, feature)
+│   ├── scripts/              # Seeding, benchmarking, route inventory
+│   └── perf/                 # k6 load test and recorded results
+├── .github/workflows/ci.yml  # CI pipeline
+├── docker-compose.yml        # One-command local environment
+└── Feature*_ImplementationPlan.md   # Design plans for the five feature areas
 ```
 
-`fx_caregiver_unlinked` is seeded by Compose. `fx_patient`'s id can be read with `docker compose exec db psql -U postgres -d pc360 -c "select id from \"User\" where username='fx_patient'"`.
-
-This exact request returned the patient's vitals before the fix in commit `ca1b90f`.
-
-The test that guards it is in [`Server/src/__tests__/authz/crossPatient.test.ts`](Server/src/__tests__/authz/crossPatient.test.ts) (case `latest vitals for patient`). It sends patient A, A's caregiver, A's clinician and an unlinked caregiver after records they have no relationship to. A read must not contain any of the target's ids or name. A write must be refused and leave the row unchanged.
-
-```bash
-cd Server && npx jest src/__tests__/authz/crossPatient.test.ts -t "latest vitals"
-```
-
 ---
 
-## Integrations
-
-| Integration | Used for | Variables | Without keys |
-|---|---|---|---|
-| Twilio Verify | One-time codes during signup; SMS visit reminders | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | `OTP_DEV_MODE=true` accepts `OTP_DEV_CODE` (outside production only); otherwise code endpoints return `503` |
-| SendGrid | Visit reminder emails, invitation emails, password-reset codes | `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` | Emails are skipped and a warning is logged |
-| Azure Blob Storage | Storing patient documents; short-lived SAS download links | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER`, `AZURE_BLOB_SAS_MINUTES` | Upload and download return `503`; listing still works |
-
-All variables are listed in [`Server/.env.example`](Server/.env.example).
-
----
-
-## Continuous integration
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and on pull requests:
-
-- **Server:** with a Postgres 16 service, `npm ci`, then `npm run build`, then `npm run test:coverage`. The coverage report is uploaded as an artifact.
-- **Web:** `npm ci`, then `npm run typecheck`, `npm run lint` and `npm run build`.
-
----
-
-## Useful scripts
+## Developer reference
 
 | Command (in `Server/`) | Purpose |
 |---|---|
-| `npm run test:coverage` | All Jest suites with coverage (self-contained; needs Postgres) |
+| `npm run dev` | API with auto-reload |
+| `npm run build` | Generate the Prisma client and compile TypeScript |
+| `npm run test:coverage` | All test suites with coverage (needs PostgreSQL; set `TEST_DATABASE_URL` if it is not on `localhost:5432`) |
 | `npm run routes` | Print every API route |
 | `npm run seed:fixtures` | One known account per role |
-| `npm run seed:scale -- --scale=0.1` | Synthetic dataset; `--reset` replaces an earlier one |
+| `npm run seed:scale -- --scale=0.1` | Synthetic dataset at any size; `--reset` replaces an earlier one |
 | `npm run bench` | Endpoint p50/p95 and SQL queries per request |
 | `PRISMA_LOG_QUERIES=1 npm run dev` | Log every SQL statement (`PRISMA_SLOW_QUERY_MS=50` logs only slow ones) |
+
+| Command (in `Client/web/`) | Purpose |
+|---|---|
+| `npm run dev` | Web app on port 5173, proxying `/api` to port 4000 |
+| `npm run typecheck` / `npm run lint` / `npm run build` | The same checks CI runs |
+
+<details>
+<summary><b>Running the k6 load test</b></summary>
+
+```bash
+# Terminal 1: build and start the API against the scale database.
+# Rate limits are raised because every virtual user shares one IP.
+cd Server && npm run build
+DATABASE_URL=postgresql://... JWT_SECRET=<32+ chars> RATE_LIMIT_MULTIPLIER=1000 \
+  DISABLE_REMINDER_SCHEDULER=true NODE_ENV=production PORT=4100 node dist/index.js
+
+# Terminal 2: run k6 from Docker.
+cd Server
+docker run --rm -v "$PWD/perf:/perf" -e BASE_URL=http://host.docker.internal:4100 \
+  grafana/k6 run /perf/k6/load.js
+```
+</details>
 
 ---
 
 ## Known limitations
 
-- **Old credentials remain in git history.** Removed files and earlier commits still contain:
-  - a hosted Postgres connection string (added and blanked in `scripts/set_env.ps1` on 2026-03-03);
-  - Ethereal test-mail credentials;
-  - a hard-coded test login.
-
-  History was not rewritten. Those credentials should be treated as exposed and rotated.
-- **The clinician worklist loads the clinician's entire visit history** (`GET /api/visits` without a date range). That is 745 KB at 600 visits, and it is the slowest call under load. Fixing it needs paging or a date range in the API and the web app.
+- **Old credentials remain in git history.** Earlier commits contain a hosted database connection string (added and removed on 2026-03-03), test-mail credentials and a test login. The files are gone, but history was not rewritten, so those credentials should be treated as exposed and rotated.
+- **The clinician worklist loads the full visit history** in one response: 745 KB for 600 visits at benchmark scale. It is the slowest call under load. Fixing it needs paging or a date range in both the API and the web app.
 - **Admin daily analytics still scans visits by date** (p95 about 140 ms at 60,000 visits).
-- **The performance numbers come from one laptop**, with k6, the API and Postgres on the same machine. They show relative change and rough capacity, not production capacity. No deployed environment was measured.
-- **Rate limits are kept in memory per process.** Running several API instances would need a shared store.
-- **Document upload, email and SMS are not exercised end to end without real keys.** The tests cover validation and access checks up to the storage call.
-- **Lint passes with 4 warnings** (`react-hooks/exhaustive-deps`) that were already there.
-- **`Client/mobile` is an early prototype** and is not built, tested or kept in step with the API.
-- **The Docker Compose setup is for local use only.** Its JWT secret is a public placeholder, it runs with `NODE_ENV=development`, and OTP dev codes are on.
+- **Rate limits are kept in memory per process.** Running several API instances would need a shared store such as Redis.
+- **Document upload, email and SMS are not tested end to end without real credentials.** The tests cover validation and access checks up to the external call.
+- **Performance numbers come from one laptop**, not a deployed environment.
+- **`Client/mobile` is an early prototype.** It is not built, tested or kept in step with the API.
+- **The Docker Compose setup is for local use only.** Its JWT secret is a public placeholder, and development-mode signup codes are enabled.
+- **Web lint passes with 4 warnings** (`react-hooks/exhaustive-deps`).
+
+---
+
+## Product background
+
+<details>
+<summary><b>The problem and the original concept</b></summary>
+
+PatientConnect360 began as **"MyChart for Home Health"**, a patient- and family-facing portal that carries hospital-style transparency into the home after discharge.
+
+Portals such as MyChart and Healow give patients access to records, appointments and provider messaging in clinical settings, but that visibility usually stops once care moves into the home. Home-health agencies fall back on fragmented systems, phone calls, paper instructions and manual updates. PatientConnect360 is meant to be the continuity-of-care bridge between hospital discharge and care at home.
+
+**Who it serves**
+- **Primary:** home-health patients, their families and MPOAs, and caregivers who need timely updates and reliable communication.
+- **Secondary:** nurses, therapists and aides who need a structured, secure channel to patients.
+- **Tertiary:** agencies, administrators and physicians who need visibility into communication, satisfaction, compliance and coordination.
+
+**Market thesis:** the U.S. home-health market spans thousands of agencies and millions of patients each year, demand grows with an aging population, and no portal has become the MyChart of home health for patients and families.
+
+**Product pillars**
+- **Care plan access:** goals, interventions and medication information for patients and families.
+- **Visit schedule transparency:** immediate updates for reschedules, cancellations and delays.
+- **Therapy progress tracking:** patient-friendly recovery milestones.
+- **Secure messaging** between families and the care team.
+- **Role-based access** for caregivers and MPOAs.
+- **Web first**, with mobile access as a longer-term goal.
+- **White-label / SDK architecture** for future integration with agency and EMR systems.
+
+**Onboarding design**
+- **Patients:** invitation code → account → one-time code verification → consent → communication preferences → dashboard.
+- **Clinicians:** invitation code → employment and personal details → verification → consent → preferences.
+- **Administrators:** invitation code → two-factor verification → organization setup → security defaults → consent → preferences.
+
+Detailed plans for each feature area are in the `Feature*_ImplementationPlan.md` files at the repository root.
+</details>

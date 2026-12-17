@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router";
 import { api } from "../lib/axios";
+import { validatePassword } from "../utils/validation";
 import { useAgencyBranding } from "../branding/AgencyBranding";
 import AuthOtpInput from "../components/auth/AuthOtpInput";
 import AuthRouteLink from "../components/auth/AuthRouteLink";
@@ -89,8 +90,9 @@ export default function ForgotPassword() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setPasswordError("Password must be at least 6 characters long");
+    const passwordCheck = validatePassword(newPassword);
+    if (!passwordCheck.isValid) {
+      setPasswordError(passwordCheck.errors[0]);
       setLoading(false);
       return;
     }

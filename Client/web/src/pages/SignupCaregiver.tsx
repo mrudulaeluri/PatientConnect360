@@ -174,7 +174,7 @@ export default function SignupCaregiver() {
         },
         consents,
         communicationPreferences: commPrefs,
-      } as any);
+      });
       navigateWithViewTransition(navigate, "/verify-email", { state: { email: formData.email, role: "CAREGIVER" } });
     } catch (err: unknown) {
       let msg = "Registration failed. Please try again.";

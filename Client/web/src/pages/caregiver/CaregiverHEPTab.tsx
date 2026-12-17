@@ -123,7 +123,7 @@ export default function CaregiverHEPTab({
     async function loadPatients() {
       try {
         const res = await api.get("/api/caregiver/patients");
-        const pts = (res.data?.patients || []).map((p: CaregiverPatientsApiRow) => ({
+        const pts: LinkedPatient[] = (res.data?.patients || []).map((p: CaregiverPatientsApiRow) => ({
           id: p.id,
           username: p.username || p.email,
           email: p.email,

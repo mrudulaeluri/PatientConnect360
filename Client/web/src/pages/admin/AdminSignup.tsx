@@ -138,7 +138,7 @@ export default function AdminSignup() {
         invitationCode: formData.invitationCode.replace(/\s/g, "").toUpperCase(),
         consents,
         communicationPreferences: commPrefs,
-      } as any);
+      });
 
       navigateWithViewTransition(navigate, "/verify-email", { state: { email: formData.email, role: "ADMIN" } });
     } catch (err: unknown) {

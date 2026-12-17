@@ -54,7 +54,7 @@ export interface RecipientOption {
   username: string;
   email: string;
   specialization?: string | null;
-  profile?: any;
+  profile?: unknown;
 }
 
 export type MessageFolder = "inbox" | "sent";

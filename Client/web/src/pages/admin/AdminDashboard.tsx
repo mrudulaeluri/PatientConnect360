@@ -18,7 +18,6 @@ import {
   MailOpen,
   MessageSquare,
   Settings,
-  Star,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -99,17 +98,6 @@ function getApiErrorMessage(err: unknown, fallback: string): string {
   }
   return fallback;
 }
-
-type AssignmentEndUser = { id: string; username: string; email: string };
-
-type AdminAssignmentRow = {
-  id: string;
-  patient: AssignmentEndUser;
-  clinician: AssignmentEndUser;
-  isActive: boolean;
-};
-
-type AdminUsersListItem = { id: string; username: string; email: string; role: string };
 
 type AdminMessageParticipant = {
   username?: string;
@@ -246,7 +234,7 @@ const SETTINGS_SECTIONS = [
   { id: "defaults", label: "Defaults", description: "Baseline operational guidance" },
 ] as const;
 
-function transitionAdminTab(nextTab: AdminTab, apply: () => void) {
+function transitionAdminTab(apply: () => void) {
   const doc = document as Document & {
     startViewTransition?: (callback: () => void) => { finished: Promise<void> } | void;
   };
@@ -278,7 +266,7 @@ export default function AdminDashboard({ initialTab = "overview" }: AdminDashboa
 
   const handleAdminTabChange = useCallback((nextTab: AdminTab) => {
     if (nextTab === activeTab) return;
-    transitionAdminTab(nextTab, () => setActiveTab(nextTab));
+    transitionAdminTab(() => setActiveTab(nextTab));
   }, [activeTab]);
 
   const navItems: DashboardNavItem<AdminTab>[] = [
@@ -339,7 +327,7 @@ export default function AdminDashboard({ initialTab = "overview" }: AdminDashboa
 
         {activeTab === "users" && (
           <div className="admin-content">
-            <UserManagement onNavigate={handleAdminTabChange} />
+            <UserManagement onNavigate={(tab) => handleAdminTabChange(tab as AdminTab)} />
           </div>
         )}
 
@@ -798,7 +786,7 @@ function ReportsAnalytics() {
             <PieChart>
               <Tooltip
                 contentStyle={{ borderRadius: 12, border: "1px solid rgba(203, 213, 225, 0.88)", boxShadow: "0 12px 24px rgba(15, 23, 42, 0.16)" }}
-                formatter={(value: number, _name, entry) => {
+                formatter={(value, _name, entry) => {
                   const row = entry?.payload as { share?: number } | undefined;
                   const share = row?.share ?? 0;
                   return [`${value} (${share}%)`, "Count"];
@@ -1414,201 +1402,6 @@ function AuditLogPanel() {
   );
 }
 
-// Assignment Manager Component
-function AssignmentManager() {
-  const { showToast, confirmDialog } = useFeedback();
-  const [patients, setPatients] = useState<{ id: string; username: string; email: string }[]>([]);
-  const [clinicians, setClinicians] = useState<{ id: string; username: string; email: string }[]>([]);
-  const [assignments, setAssignments] = useState<AdminAssignmentRow[]>([]);
-  const [selectedPatient, setSelectedPatient] = useState<string>("");
-  const [selectedClinician, setSelectedClinician] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Fetch users + assignments
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [usersRes, assignRes] = await Promise.all([
-          api.get("/api/admin/users"),
-          api.get("/api/admin/assignments"),
-        ]);
-        if (!mounted) return;
-        const allUsers: AdminUsersListItem[] = usersRes.data.users || [];
-        setPatients(allUsers.filter((u) => u.role === "PATIENT"));
-        setClinicians(allUsers.filter((u) => u.role === "CLINICIAN"));
-        setAssignments((assignRes.data.assignments || []) as AdminAssignmentRow[]);
-      } catch (e: unknown) {
-        if (!mounted) return;
-        setError(getApiErrorMessage(e, "Failed to load data"));
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    load();
-    return () => { mounted = false; };
-  }, []);
-
-  const handleCreate = async () => {
-    if (!selectedPatient || !selectedClinician) return;
-    try {
-      await api.post("/api/admin/assignments", {
-        patientId: selectedPatient,
-        clinicianId: selectedClinician
-      });
-      // Refresh assignments list
-      const refreshed = await api.get("/api/admin/assignments");
-      setAssignments((refreshed.data.assignments || []) as AdminAssignmentRow[]);
-      setSelectedPatient("");
-      setSelectedClinician("");
-    } catch (e: unknown) {
-      showToast(getApiErrorMessage(e, "Failed to assign"), "error");
-    }
-  };
-
-  const handleRemove = async (assignmentId: string) => {
-    const ok = await confirmDialog(
-      "Remove assignment?",
-      "This patient will no longer be assigned to this clinician.",
-      { danger: true, confirmLabel: "Remove" }
-    );
-    if (!ok) return;
-    try {
-      await api.delete(`/api/admin/assignments/${assignmentId}`);
-      setAssignments(prev => prev.filter(a => a.id !== assignmentId));
-      showToast("Assignment removed.", "success");
-    } catch (e: unknown) {
-      showToast(getApiErrorMessage(e, "Failed to remove assignment"), "error");
-    }
-  };
-
-  const handleToggleActive = async (assignmentId: string, currentStatus: boolean) => {
-    try {
-      await api.patch(`/api/admin/assignments/${assignmentId}`, { isActive: !currentStatus });
-      // Update local state
-      setAssignments((prev) => prev.map((a) => (a.id === assignmentId ? { ...a, isActive: !currentStatus } : a)));
-    } catch (e: unknown) {
-      showToast(getApiErrorMessage(e, "Failed to update assignment"), "error");
-    }
-  };
-
-  return (
-    <div className="user-management">
-      <div className="section-header">
-        <h2 className="section-title">Assign Patient to Clinician</h2>
-      </div>
-
-      {/* Assignment Form */}
-      <div className="assign-form">
-        <div className="assign-form-row">
-          <div className="form-group">
-            <label>Select Patient</label>
-            <select
-              value={selectedPatient}
-              onChange={(e) => setSelectedPatient(e.target.value)}
-              className="filter-select"
-              style={{ width: "100%" }}
-            >
-              <option value="">Choose a patient...</option>
-              {patients.map(p => (
-                <option key={p.id} value={p.id}>{p.username} ({p.email})</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Select Clinician</label>
-            <select
-              value={selectedClinician}
-              onChange={(e) => setSelectedClinician(e.target.value)}
-              className="filter-select"
-              style={{ width: "100%" }}
-            >
-              <option value="">Choose a clinician...</option>
-              {clinicians.map(c => (
-                <option key={c.id} value={c.id}>{c.username} ({c.email})</option>
-              ))}
-            </select>
-          </div>
-          <button
-            className="btn-primary"
-            onClick={handleCreate}
-            disabled={!selectedPatient || !selectedClinician}
-            style={{ alignSelf: "flex-end" }}
-          >
-            Assign
-          </button>
-        </div>
-      </div>
-
-      {/* Loading / Error */}
-      {loading && (
-        <div style={{ padding: "2rem", textAlign: "center", color: "#6b7280" }}>Loading assignments...</div>
-      )}
-      {error && (
-        <div style={{ padding: "1rem", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", color: "#991b1b", marginTop: "1rem" }}>
-          {error}
-        </div>
-      )}
-
-      {/* Assignments Table */}
-      {!loading && !error && (
-        <div className="users-table" style={{ marginTop: "1.5rem" }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Clinician</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {assignments.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>
-                    No assignments yet. Create one using the form above.
-                  </td>
-                </tr>
-              ) : (
-                assignments.map(a => (
-                  <tr key={a.id}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{a.patient.username}</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>{a.patient.email}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{a.clinician.username}</div>
-                      <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>{a.clinician.email}</div>
-                    </td>
-                    <td>
-                      <span
-                        className={`role-badge ${a.isActive ? "role-clinician" : "role-caregiver"}`}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => handleToggleActive(a.id, a.isActive)}
-                        title="Click to toggle"
-                      >
-                        {a.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td>
-                      <button className="btn-remove" onClick={() => handleRemove(a.id)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // Admin Messages Component
 function AdminMessages() {
   const { user } = useAuth();
@@ -2105,7 +1898,7 @@ function AdminMessages() {
                           <span className="admin-msg-preview-copy">{(message.content || message.preview || "").substring(0, 80)}...</span>
                         </td>
                         <td className="admin-msg-time-cell">
-                          {new Date(message.createdAt || message.timestamp).toLocaleDateString()}
+                          {new Date(message.createdAt || message.timestamp || "").toLocaleDateString()}
                         </td>
                         <td>
                           <span className={`admin-msg-status-badge ${message.isRead ? "read" : "unread"}`}>
@@ -2281,7 +2074,7 @@ function AdminMessages() {
                 <div className="admin-msg-detail-row">
                   <span className="admin-msg-detail-label">Date:</span>
                   <span className="admin-msg-detail-value">
-                    {new Date(viewingMessage.createdAt || viewingMessage.timestamp).toLocaleString()}
+                    {new Date(viewingMessage.createdAt || viewingMessage.timestamp || "").toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -3020,191 +2813,4 @@ function formatAvailabilitySubmittedAt(dateStr: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-
-// ─── Family Feedback Panel ──────────────────────────────────────────────────
-
-type FamilyFeedbackItem = {
-  id: string;
-  patientId: string;
-  patientName: string;
-  eventType: string;
-  relatedId: string | null;
-  ratingHelpfulness: number | null;
-  ratingCommunication: number | null;
-  comment: string | null;
-  createdAt: string;
-};
-
-type FeedbackAggregates = {
-  total: number;
-  avgHelpfulness: number | null;
-  avgCommunication: number | null;
-  byEventType: Record<string, number>;
-};
-
-function FamilyFeedbackPanel() {
-  const [feedback, setFeedback] = useState<FamilyFeedbackItem[]>([]);
-  const [aggregates, setAggregates] = useState<FeedbackAggregates | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [eventTypeFilter, setEventTypeFilter] = useState<string>("all");
-
-  const loadFeedback = async () => {
-    setLoading(true);
-    try {
-      const params: { eventType?: string } = {};
-      if (eventTypeFilter !== "all") {
-        params.eventType = eventTypeFilter;
-      }
-
-      const res = await api.get("/api/family-feedback/admin", { params });
-      setFeedback(res.data.feedback || []);
-      setAggregates(res.data.aggregates || null);
-    } catch (e) {
-      console.error("Failed to load feedback:", e);
-      setFeedback([]);
-      setAggregates(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadFeedback();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventTypeFilter]);
-
-  const renderStars = (rating: number | null) => {
-    if (rating === null) return <span style={{ color: "#9ca3af" }}>—</span>;
-    return (
-      <span style={{ color: "#f59e0b", display: "inline-flex", gap: "0.15rem", alignItems: "center" }}>
-        {Array.from({ length: 5 }, (_, index) => (
-          <Star
-            key={index}
-            size={17}
-            strokeWidth={2}
-            fill={index < Math.round(rating) ? "currentColor" : "none"}
-          />
-        ))}
-      </span>
-    );
-  };
-
-  if (loading) {
-    return <div className="admin-loading">Loading family feedback...</div>;
-  }
-
-  return (
-    <div className="admin-panel">
-      <div className="admin-panel-header">
-        <h2>MPOA/Family Feedback</h2>
-        <p style={{ color: "#6b7280", fontSize: "0.9rem", marginTop: "0.5rem" }}>
-          Anonymous feedback from family members and MPOAs on care quality
-        </p>
-      </div>
-
-      {aggregates && (
-        <div className="admin-stats-grid">
-          <div className="admin-stat-card">
-            <div className="admin-stat-value">{aggregates.total}</div>
-            <div className="admin-stat-label">Total Feedback</div>
-          </div>
-          <div className="admin-stat-card">
-            <div className="admin-stat-value">
-              {aggregates.avgHelpfulness ? aggregates.avgHelpfulness.toFixed(1) : "—"}
-            </div>
-            <div className="admin-stat-label">Avg Helpfulness</div>
-          </div>
-          <div className="admin-stat-card">
-            <div className="admin-stat-value">
-              {aggregates.avgCommunication ? aggregates.avgCommunication.toFixed(1) : "—"}
-            </div>
-            <div className="admin-stat-label">Avg Communication</div>
-          </div>
-          <div className="admin-stat-card">
-            <div className="admin-stat-value">
-              {aggregates.byEventType.VISIT_COMPLETED || 0}
-            </div>
-            <div className="admin-stat-label">Visit Feedback</div>
-          </div>
-          <div className="admin-stat-card">
-            <div className="admin-stat-value">
-              {aggregates.byEventType.MEDICATION_CHANGED || 0}
-            </div>
-            <div className="admin-stat-label">Medication Feedback</div>
-          </div>
-        </div>
-      )}
-
-      <div className="admin-toolbar">
-        <div className="admin-filter-group">
-          <label>Event Type:</label>
-          <select
-            className="admin-select"
-            value={eventTypeFilter}
-            onChange={(e) => setEventTypeFilter(e.target.value)}
-          >
-            <option value="all">All Events</option>
-            <option value="VISIT_COMPLETED">Visit Completed</option>
-            <option value="MEDICATION_CHANGED">Medication Changed</option>
-          </select>
-        </div>
-        <button className="btn-secondary" onClick={loadFeedback}>
-          Refresh
-        </button>
-      </div>
-
-      <div className="admin-table-container">
-        {feedback.length === 0 ? (
-          <div className="admin-empty">
-            <p>No feedback matching current filters.</p>
-          </div>
-        ) : (
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Patient</th>
-                <th>Event Type</th>
-                <th>Helpfulness</th>
-                <th>Communication</th>
-                <th>Comment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feedback.map((item) => (
-                <tr key={item.id}>
-                  <td>{new Date(item.createdAt).toLocaleDateString()}</td>
-                  <td>{item.patientName}</td>
-                  <td>
-                    <span className={`admin-badge ${item.eventType === "VISIT_COMPLETED" ? "success" : "warning"}`}>
-                      {item.eventType === "VISIT_COMPLETED" ? "Visit" : "Medication"}
-                    </span>
-                  </td>
-                  <td>{renderStars(item.ratingHelpfulness)}</td>
-                  <td>{renderStars(item.ratingCommunication)}</td>
-                  <td>
-                    {item.comment ? (
-                      <div style={{ maxWidth: "300px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {item.comment}
-                      </div>
-                    ) : (
-                      <span style={{ color: "#9ca3af" }}>—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      <div style={{ marginTop: "1.5rem", padding: "1rem", background: "#f0fdf4", borderRadius: "8px", border: "1px solid #86efac" }}>
-        <p style={{ color: "#166534", fontSize: "0.9rem", margin: 0 }}>
-          <strong>Privacy Note:</strong> Submitter identity is not shown to maintain anonymity. Feedback is used for quality improvement.
-        </p>
-      </div>
-    </div>
-  );
 }

@@ -76,7 +76,7 @@ const CAREGIVER_TAB_META: Record<string, CaregiverTabMeta> = {
   notifications: { title: "Notification stream", code: "CG-12", summary: "Keep reminders and system updates organized without crowding out more urgent family coordination tasks.", focus: "Signal stream" },
 };
 
-function transitionCaregiverTab(nextTab: string, apply: () => void) {
+function transitionCaregiverTab(apply: () => void) {
   const doc = document as Document & {
     startViewTransition?: (callback: () => void) => { finished: Promise<void> } | void;
   };
@@ -108,12 +108,12 @@ export default function CaregiverDashboard() {
 
   const handleCaregiverTabChange = useCallback((nextTab: string) => {
     if (nextTab === activeTab) return;
-    transitionCaregiverTab(nextTab, () => setActiveTab(nextTab));
+    transitionCaregiverTab(() => setActiveTab(nextTab));
   }, [activeTab]);
 
   const handleCaregiverMessageClick = useCallback(
     (_view: string, conversationId?: string, messageId?: string) => {
-      transitionCaregiverTab("messages", () => setActiveTab("messages"));
+      transitionCaregiverTab(() => setActiveTab("messages"));
       if (conversationId) {
         setPendingConversation({ convId: conversationId, messageId });
       }
@@ -168,7 +168,7 @@ export default function CaregiverDashboard() {
         </section>
         <div className="cg-command-panel" key={activeTab}>
         {activeTab === "home" && <CaregiverHomeOverviewSurface />}
-        {activeTab === "schedule" && <CaregiverSchedule />}
+        {activeTab === "schedule" && <CaregiverSchedule onOpenReminderPreferences={() => handleCaregiverTabChange("notifications")} />}
         {activeTab === "medications" && <CaregiverMedicationsSurface />}
         {activeTab === "progress" && (
           <CaregiverProgressSurface
@@ -272,7 +272,7 @@ function CaregiverRecordsTab({
 
 // ─── Schedule Tab ────────────────────────────────────────────────────────────
 
-function CaregiverSchedule() {
+function CaregiverSchedule({ onOpenReminderPreferences }: { onOpenReminderPreferences: () => void }) {
   const { showToast, promptDialog } = useFeedback();
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
@@ -445,7 +445,7 @@ function CaregiverSchedule() {
       <ScheduleCalendar
         events={scheduleEvents}
         initialView="timeGridWeek"
-        onOpenReminderPreferences={() => handleCaregiverTabChange("notifications")}
+        onOpenReminderPreferences={onOpenReminderPreferences}
         onAction={(action, event) => {
           if (action === "confirm") handleConfirm(visits.find((v) => v.id === event.id)!);
           if (action === "cancel") handleCancel(visits.find((v) => v.id === event.id)!);

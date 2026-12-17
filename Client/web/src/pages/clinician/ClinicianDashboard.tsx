@@ -44,11 +44,6 @@ import ScheduleCalendar from "../../components/schedule/ScheduleCalendar";
 import { getSchedule } from "../../api/schedule";
 import type { ScheduleEvent } from "../../components/schedule/scheduleTypes";
 
-function refreshNotificationsGlobally(): void {
-  const w = window as Window & { refreshNotifications?: () => void };
-  w.refreshNotifications?.();
-}
-
 function axiosResponseErrorMessage(err: unknown): string | undefined {
   if (!isAxiosError(err)) return undefined;
   const data = err.response?.data;
@@ -77,7 +72,7 @@ const CLINICIAN_TAB_META: Record<string, ClinicianTabMeta> = {
   notifications: { title: "Notification stream", code: "CL-08", summary: "Follow the system’s signal stream without losing your place in patient-facing work.", focus: "Alert flow" },
 };
 
-function transitionClinicianTab(nextTab: string, apply: () => void) {
+function transitionClinicianTab(apply: () => void) {
   const doc = document as Document & {
     startViewTransition?: (callback: () => void) => { finished: Promise<void> } | void;
   };
@@ -105,7 +100,7 @@ export default function ClinicianDashboard() {
   };
 
   const handleMessageClick = (_view: string, conversationId?: string, messageId?: string) => {
-    transitionClinicianTab("messages", () => setActiveTab("messages"));
+    transitionClinicianTab(() => setActiveTab("messages"));
     if (conversationId) {
       setPendingConversation({ convId: conversationId, messageId });
     }
@@ -113,7 +108,7 @@ export default function ClinicianDashboard() {
 
   const handleTabChange = useCallback((nextTab: string) => {
     if (nextTab === activeTab) return;
-    transitionClinicianTab(nextTab, () => setActiveTab(nextTab));
+    transitionClinicianTab(() => setActiveTab(nextTab));
   }, [activeTab]);
 
   const navItems: DashboardNavItem<string>[] = [

@@ -161,7 +161,7 @@ export default function SignupClinician() {
         invitationCode: formData.invitationCode.replace(/\s/g, "").toUpperCase(),
         consents,
         communicationPreferences: commPrefs,
-      } as any);
+      });
 
       navigateWithViewTransition(navigate, "/verify-email", { state: { email: formData.email, role: "CLINICIAN" } });
     } catch (err: unknown) {

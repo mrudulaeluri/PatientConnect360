@@ -228,7 +228,7 @@ export default function Signup() {
         profileData,
         consents,
         communicationPreferences: commPrefs,
-      } as any);
+      });
 
       // Navigate to OTP verification page
       navigateWithViewTransition(navigate, "/verify-email", { state: { email: formData.email, role: "PATIENT" } });

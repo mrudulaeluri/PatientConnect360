@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
+import { MailCheck, ShieldCheck } from "lucide-react";
 import { verifyOtp, resendOtp } from "../api/auth";
 import { useAgencyBranding } from "../branding/AgencyBranding";
 import AuthOtpInput from "../components/auth/AuthOtpInput";
@@ -35,8 +35,9 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const { settings } = useAgencyBranding();
 
-  const email = (location.state as any)?.email || "";
-  const role = (location.state as any)?.role || "PATIENT";
+  const navState = location.state as { email?: string; role?: string } | null;
+  const email = navState?.email || "";
+  const role = navState?.role || "PATIENT";
 
   const [code, setCode] = useState("");
   const [error, setError] = useState("");

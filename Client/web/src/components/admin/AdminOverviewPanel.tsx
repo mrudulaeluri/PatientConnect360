@@ -419,7 +419,7 @@ export function AdminOverviewPanel({ onNavigate }: Props) {
             <PieChart>
               <Tooltip
                 contentStyle={{ borderRadius: 12, border: "1px solid rgba(203, 213, 225, 0.88)", boxShadow: "0 12px 24px rgba(15, 23, 42, 0.16)" }}
-                formatter={(value: number, _name, entry) => {
+                formatter={(value, _name, entry) => {
                   const row = entry?.payload as { share?: number } | undefined;
                   const percent = row?.share ?? 0;
                   return [`${value} (${percent}%)`, "Count"];

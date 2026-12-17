@@ -1,11 +1,12 @@
 // Feature 3 — Shared MessageCenter component
 // Replaces duplicated SimpleMessages / CaregiverMessages in dashboards.
 import { useState, useEffect, useCallback } from "react";
+import { isAxiosError } from "axios";
 import { useAuth } from "../../auth/AuthContext";
 import {
   fetchInbox, fetchSent, fetchConversation, sendMessage,
-  replyToConversation, markMessagesRead, starConversation,
-  unstarConversation, fetchAssignedClinicians, fetchAssignedPatients,
+  replyToConversation, markMessagesRead,
+  fetchAssignedClinicians, fetchAssignedPatients,
 } from "./messageAdapters";
 import type { InboxItem, SentItem, ConversationDetail, RecipientOption, MessageFolder } from "./messageTypes";
 import "./MessageCenter.css";
@@ -95,8 +96,8 @@ export default function MessageCenter({ pendingConversation, onConversationOpene
       setShowCompose(false);
       setComposeRecipient(""); setComposeSubject(""); setComposeBody("");
       await loadAll();
-    } catch (e: any) {
-      setError(e.response?.data?.error || "Failed to send message");
+    } catch (e: unknown) {
+      setError((isAxiosError<{ error?: string }>(e) && e.response?.data?.error) || "Failed to send message");
     } finally { setComposeSending(false); }
   };
 
@@ -109,8 +110,8 @@ export default function MessageCenter({ pendingConversation, onConversationOpene
       const updated = await fetchConversation(selectedConversation.id);
       if (updated) setSelectedConversation(updated);
       await loadInbox();
-    } catch (e: any) {
-      setError(e.response?.data?.error || "Failed to send reply");
+    } catch (e: unknown) {
+      setError((isAxiosError<{ error?: string }>(e) && e.response?.data?.error) || "Failed to send reply");
     } finally { setReplySending(false); }
   };
 

@@ -79,11 +79,6 @@ import {
   type ApiInvitation,
   type ApiCaregiverLink,
 } from "../../api/caregiverInvitations";
-import {
-  getMyPrivacySettings,
-  updateMyPrivacySettings,
-  type ApiPrivacySettings,
-} from "../../api/privacy";
 
 import ScheduleCalendar from "../../components/schedule/ScheduleCalendar";
 import { getSchedule } from "../../api/schedule";
@@ -110,38 +105,6 @@ function axiosResponseErrorMessage(err: unknown): string | undefined {
   const errorVal = (data as { error?: unknown }).error;
   return typeof errorVal === "string" ? errorVal : undefined;
 }
-
-type SimpleMessageListRow = {
-  id: string;
-  conversationId?: string;
-  unread?: boolean;
-  from?: string;
-  to?: string;
-  subject?: string;
-  preview?: string;
-  time?: string | number;
-};
-
-type SimpleMessageParticipant = {
-  userId: string;
-  user?: { id: string; username: string; email: string };
-};
-
-type SimpleThreadMessage = {
-  id: string;
-  isRead?: boolean;
-  senderId?: string;
-  content?: string;
-  createdAt: string;
-  sender: { username: string; email: string };
-};
-
-type SimpleConversationDetail = {
-  id?: string;
-  subject?: string;
-  messages?: SimpleThreadMessage[];
-  participants?: SimpleMessageParticipant[];
-};
 
 function latestCarePlanItemStatus(
   item: { progress: Array<{ patientId: string; status: string; updatedAt: string }> },
@@ -178,7 +141,7 @@ const PATIENT_TAB_META: Record<string, PatientTabMeta> = {
   notifications: { title: "Notifications", code: "PT-09", summary: "Keep reminders and care updates readable, timely, and less overwhelming.", focus: "Signal flow" },
 };
 
-function transitionPatientTab(nextTab: string, apply: () => void) {
+function transitionPatientTab(apply: () => void) {
   const doc = document as Document & {
     startViewTransition?: (callback: () => void) => { finished: Promise<void> } | void;
   };
@@ -208,7 +171,7 @@ export default function PatientDashboard() {
 
   const openTab = (tab: string) => {
     if (privacyConsentRequired && tab !== "records") return;
-    transitionPatientTab(tab, () => setActiveTab(tab));
+    transitionPatientTab(() => setActiveTab(tab));
   };
 
   const navItems: DashboardNavItem<string>[] = [
@@ -225,7 +188,7 @@ export default function PatientDashboard() {
 
   const handleSidebarSelect = (tab: string) => {
     if (tab === "exercises") {
-      transitionPatientTab(tab, () => setActiveTab(tab));
+      transitionPatientTab(() => setActiveTab(tab));
       return;
     }
     openTab(tab);
@@ -246,7 +209,7 @@ export default function PatientDashboard() {
       utilitySlot={
         <NotificationBell
           onMessageClick={(_view, conversationId, messageId) => {
-            transitionPatientTab("messages", () => setActiveTab("messages"));
+            transitionPatientTab(() => setActiveTab("messages"));
             if (conversationId) {
               setPendingConversation({ convId: conversationId, messageId });
             }

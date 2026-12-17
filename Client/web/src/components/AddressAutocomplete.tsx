@@ -8,6 +8,7 @@ interface AddressAutocompleteProps {
   onSelect?: (address: string) => void;
   error?: string;
   disabled?: boolean;
+  autoComplete?: string;
 }
 
 interface AddressSuggestion {
@@ -28,6 +29,7 @@ export default function AddressAutocomplete({
   onSelect,
   error,
   disabled = false,
+  autoComplete,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -118,6 +120,7 @@ export default function AddressAutocomplete({
         onBlur={handleBlur}
         placeholder={placeholder}
         disabled={disabled}
+        autoComplete={autoComplete}
         className={`address-input ${error ? "error" : ""}`}
       />
       {showSuggestions && suggestions.length > 0 && (

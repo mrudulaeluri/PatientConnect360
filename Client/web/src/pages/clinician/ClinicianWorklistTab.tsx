@@ -1,12 +1,9 @@
 import { useState, useEffect, type CSSProperties } from "react";
 import {
   CalendarDays,
-  Check,
   CheckCircle2,
   CircleAlert,
   CircleX,
-  ClipboardList,
-  Dumbbell,
   Pencil,
 } from "lucide-react";
 import { api } from "../../lib/axios";
@@ -198,7 +195,7 @@ setSafetyNetVisits(safetyNet);
           visits.map((v) => (
             <div
               key={v.id}
-              onClick={() => { setSelectedVisit(v); setNotes(v.clinicianNotes || ""); setMessage(""); }}
+              onClick={() => { setSelectedVisit(v); setNotes(v.clinicianNotes || ""); setMessage(null); }}
               style={{
                 padding: "0.75rem",
                 marginBottom: "0.5rem",
@@ -525,7 +522,7 @@ function PrepTasksPanel() {
 
   const handleSelectVisit = async (visit: Visit) => {
     setSelectedVisit(visit);
-    setMessage("");
+    setMessage(null);
     try {
       const data = await getVisitPrepTasks(visit.id);
       setTasks(data);

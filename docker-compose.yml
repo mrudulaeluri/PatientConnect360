@@ -1,0 +1,68 @@
+# One-command local run:   docker compose up --build
+# Web app: http://localhost:8080   API: http://localhost:4000
+#
+# Seeds one account per role (password Fixture!Pass2026):
+#   fx_admin, fx_clinician, fx_patient, fx_caregiver
+# Set SEED_SCALE=0.1 (or 1 for the full dataset) to also load the synthetic
+# scale dataset used by the benchmarks.
+#
+# Everything here is for local use only: the JWT secret below is a public
+# placeholder, OTP codes use a fixed dev code (246810), and email, SMS and
+# document storage are disabled unless you provide real keys.
+
+x-server-env: &server-env
+  DATABASE_URL: postgresql://postgres:postgres@db:5432/pc360
+  JWT_SECRET: ${JWT_SECRET:-local-compose-only-not-a-real-secret-0123456789}
+  NODE_ENV: development
+  OTP_DEV_MODE: "true"
+  OTP_DEV_CODE: "246810"
+  FRONTEND_URL: http://localhost:8080
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID:-}
+  SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+  AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pc360
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pc360"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: ./Server
+    environment:
+      <<: *server-env
+      SEED_SCALE: ${SEED_SCALE:-}
+    user: root
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             npx ts-node scripts/seedFixtures.ts &&
+             if [ -n \"$$SEED_SCALE\" ]; then npx ts-node scripts/seedScale.ts --scale=$$SEED_SCALE --reset; fi"
+    depends_on:
+      db: { condition: service_healthy }
+
+  server:
+    build: ./Server
+    environment:
+      <<: *server-env
+      PORT: "4000"
+    ports: ["4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build: ./Client/web
+    ports: ["8080:80"]
+    depends_on: [server]
+
+volumes:
+  pgdata:

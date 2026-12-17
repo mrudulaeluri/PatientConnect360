@@ -18,7 +18,6 @@
     "@types/react-datepicker": "^6.2.0",
     "axios": "^1.13.2",
     "lucide-react": "^1.8.0",
-    "patientconnect360": "file:../..",
     "react": "^19.1.1",
     "react-datepicker": "^8.8.0",
     "react-dom": "^19.1.1",

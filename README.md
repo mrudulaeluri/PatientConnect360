@@ -9,7 +9,6 @@ PatientConnect360 is a healthcare portal monorepo centered on a **web applicatio
 - **Clinician**
 - **Administrator**
 
-> **Current repo reality:** the active product surface is **`Client/web` + `Server`**. `Client/mobile` is an early prototype.
 
 ---
 

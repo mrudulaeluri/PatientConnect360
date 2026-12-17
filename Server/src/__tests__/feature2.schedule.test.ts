@@ -5,6 +5,7 @@ import {
   describeWithRoleCredentials,
   loginAs,
   LoginSession,
+  visitTimeInDays,
 } from "./apiTestClient";
 
 describeWithRoleCredentials(
@@ -33,7 +34,7 @@ describeWithRoleCredentials(
         .send({
           patientId:   patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: visitTimeInDays(3),
           visitType:   "HOME_HEALTH",
           purpose:     "[test] Feature 2 schedule verification visit",
         })

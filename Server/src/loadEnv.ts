@@ -5,5 +5,5 @@ import dotenv from "dotenv";
 const serverRoot = path.resolve(__dirname, "..");
 const repoRoot = path.resolve(__dirname, "../..");
 
-dotenv.config({ path: path.join(serverRoot, ".env") });
-dotenv.config({ path: path.join(repoRoot, ".env") });
+dotenv.config({ path: path.join(serverRoot, ".env"), quiet: true });
+dotenv.config({ path: path.join(repoRoot, ".env"), quiet: true });

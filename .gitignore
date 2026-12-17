@@ -70,3 +70,6 @@ Server/test_*.ps1
 # Local SMTP test-account credentials
 Server/.ethereal-creds.json
 .ethereal-creds.json
+
+# Jest run state
+Server/.jest-state.json

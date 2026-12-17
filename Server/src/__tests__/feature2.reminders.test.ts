@@ -5,6 +5,7 @@ import {
   describeWithRoleCredentials,
   loginAs,
   LoginSession,
+  visitTimeInDays,
 } from "./apiTestClient";
 
 describeWithRoleCredentials(
@@ -28,19 +29,15 @@ describeWithRoleCredentials(
         .send({
           patientId:   patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: visitTimeInDays(6),
           visitType:   "HOME_HEALTH",
           purpose:     "[test] Feature 2 reminder verification visit",
         })
         .expect(201);
       visitId = created.body.visit.id;
 
-      // Admin approves it so status becomes CONFIRMED
-      await request(BASE_URL)
-        .post(`/api/visits/${visitId}/review`)
-        .set(authed(admin))
-        .send({ action: "APPROVE" })
-        .expect(200);
+      // Visits created by an admin start CONFIRMED, so no review step is needed.
+      expect(created.body.visit.status).toBe("CONFIRMED");
     });
 
     afterAll(async () => {
@@ -126,7 +123,7 @@ describeWithRoleCredentials(
         .send({
           patientId:   patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: visitTimeInDays(7),
           visitType:   "HOME_HEALTH",
           purpose:     "[test] Reminder cancellation test visit",
         })

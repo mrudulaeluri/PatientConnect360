@@ -1,6 +1,13 @@
 import request from "supertest";
 
-export const BASE_URL = process.env.FEATURE_TEST_BASE_URL || "http://localhost:4000";
+import { app } from "../app";
+
+/**
+ * Target for supertest. By default the Express app runs in-process (an ephemeral
+ * server per request), so coverage measures real server code. Set
+ * FEATURE_TEST_BASE_URL to run the same suites against a live server instead.
+ */
+export const BASE_URL: string | typeof app = process.env.FEATURE_TEST_BASE_URL || app;
 
 /**
  * When FEATURE_TEST_FAIL_FAST is truthy, suites fail instead of silently
@@ -98,4 +105,12 @@ export async function loginAs(role: TestRole): Promise<LoginSession> {
 
 export function authed(session: LoginSession) {
   return { Cookie: session.cookie };
+}
+
+/** ISO time `days` from today at 19:00 UTC (midday in US timezones), so test visits fit availability slots at any run time. */
+export function visitTimeInDays(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + days);
+  d.setUTCHours(19, 0, 0, 0);
+  return d.toISOString();
 }

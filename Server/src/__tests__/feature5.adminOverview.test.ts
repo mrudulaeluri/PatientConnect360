@@ -1,5 +1,7 @@
 import request from "supertest";
-import { authed, BASE_URL, describeWithRoleCredentials, loginAs, LoginSession } from "./apiTestClient";
+import { authed, BASE_URL, describeWithRoleCredentials, loginAs, LoginSession, visitTimeInDays } from "./apiTestClient";
+import { prisma } from "../db";
+import { seedAllDayAvailability } from "../seed/fixtures";
 
 function getCookie(res: any) {
   const raw = res.headers["set-cookie"];
@@ -41,6 +43,14 @@ describeWithRoleCredentials("Feature 5 — admin overview", ["admin"], () => {
     tempPatientId = patient.id;
     tempPatientCookie = patient.cookie;
     tempClinicianId = clinician.id;
+    // Admin-created visits require approved clinician availability.
+    await seedAllDayAvailability(prisma, tempClinicianId, 0, 30);
+    // ...and an active patient-clinician assignment.
+    await request(BASE_URL)
+      .post("/api/admin/assignments")
+      .set(authed(admin))
+      .send({ patientId: tempPatientId, clinicianId: tempClinicianId })
+      .expect((r) => expect([200, 201]).toContain(r.status));
   });
 
   afterAll(async () => {
@@ -109,7 +119,7 @@ describeWithRoleCredentials("Feature 5 — admin overview", ["admin"], () => {
         .send({
           patientId: tempPatientId,
           clinicianId: tempClinicianId,
-          scheduledAt: new Date(Date.now() + (index + 7) * 24 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: visitTimeInDays(index + 7),
           visitType: "HOME_HEALTH",
           purpose: `[test] grouped cancellation reason ${index + 1}`,
         })

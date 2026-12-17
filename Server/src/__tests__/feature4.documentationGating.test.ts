@@ -1,5 +1,6 @@
 import request from "supertest";
 import {
+  visitTimeInDays,
   authed,
   BASE_URL,
   describeWithRoleCredentials,
@@ -27,9 +28,7 @@ describeWithRoleCredentials(
         .send({
           patientId: patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(
-            Date.now() + 5 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          scheduledAt: visitTimeInDays(13),
           visitType: "HOME_HEALTH",
           purpose: "[test] Documentation gating visit",
         })

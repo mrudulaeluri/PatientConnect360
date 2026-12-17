@@ -1,5 +1,6 @@
 import request from "supertest";
 import {
+  visitTimeInDays,
   authed,
   BASE_URL,
   describeWithRoleCredentials,
@@ -28,9 +29,7 @@ describeWithRoleCredentials(
         .send({
           patientId: patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(
-            Date.now() + 4 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          scheduledAt: visitTimeInDays(14),
           visitType: "HOME_HEALTH",
           purpose: "[test] Prep task verification visit",
         })
@@ -130,9 +129,7 @@ describeWithRoleCredentials(
         .send({
           patientId: patient.user.id,
           clinicianId: clinician.user.id,
-          scheduledAt: new Date(
-            Date.now() + 6 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          scheduledAt: visitTimeInDays(15),
           visitType: "HOME_HEALTH",
           purpose: "[test-cg] Caregiver prep task visit",
         })

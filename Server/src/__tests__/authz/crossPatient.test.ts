@@ -28,8 +28,8 @@ type Case = {
   actors?: Actor[];
   /** Statuses that count as refused for this write (default 403/404). */
   refusedWith?: number[];
-  /** Extra check that the write changed nothing. */
-  unchanged?: (t: Target) => Promise<void>;
+  /** Reads the state the request must not change; compared before and after. */
+  state?: (t: Target) => Promise<unknown>;
 };
 
 const ACTORS: Actor[] = ["patient", "caregiver", "clinician", "unlinkedCaregiver"];
@@ -61,7 +61,7 @@ export const CASES: Case[] = [
   { name: "record vital", method: "post", write: true, path: () => "/api/vitals", body: (t) => ({ patientId: t.patientId, type: "HEART_RATE", value: "71" }) },
   {
     name: "edit vital", method: "patch", write: true, path: (t) => `/api/vitals/${t.data.vitalId}`, body: () => ({ value: "200/120" }),
-    unchanged: async (t) => expect((await prisma.vitalSign.findUnique({ where: { id: t.data.vitalId } }))?.value).toBe("128/82"),
+    state: async (t) => (await prisma.vitalSign.findUnique({ where: { id: t.data.vitalId } }))?.value,
   },
 
   // ── Medications ───────────────────────────────────────────────────────
@@ -70,7 +70,7 @@ export const CASES: Case[] = [
   { name: "prescribe medication", method: "post", write: true, path: () => "/api/medications", body: (t) => ({ patientId: t.patientId, name: "Warfarin", dosage: "5 mg" }) },
   {
     name: "edit medication", method: "patch", write: true, path: (t) => `/api/medications/${t.data.medicationId}`, body: () => ({ dosage: "500 mg" }),
-    unchanged: async (t) => expect((await prisma.medication.findUnique({ where: { id: t.data.medicationId } }))?.dosage).toBe("10 mg"),
+    state: async (t) => (await prisma.medication.findUnique({ where: { id: t.data.medicationId } }))?.dosage,
   },
 
   // ── Visits, schedule, prep tasks ──────────────────────────────────────
@@ -81,21 +81,21 @@ export const CASES: Case[] = [
   { name: "prep tasks for visit", method: "get", path: (t) => `/api/visits/${t.data.visitId}/prep-tasks` },
   {
     name: "cancel visit", method: "patch", write: true, path: (t) => `/api/visits/${t.data.visitId}`, body: () => ({ status: "CANCELLED", cancelReason: "not mine" }),
-    unchanged: async (t) => expect((await prisma.visit.findUnique({ where: { id: t.data.visitId } }))?.status).toBe("CONFIRMED"),
+    state: async (t) => (await prisma.visit.findUnique({ where: { id: t.data.visitId } }))?.status,
   },
   {
     // Patients always book for themselves (body patientId is ignored), so a patient gets 400
     // "no assignment with that clinician"; what matters is that no visit appears for the target.
     name: "book visit for patient", method: "post", write: true, refusedWith: [400, 403, 404],
     path: () => "/api/visits", body: (t) => ({ patientId: t.patientId, clinicianId: t.clinicianId, scheduledAt: inDays(5) }),
-    unchanged: async (t) => expect(await prisma.visit.count({ where: { patientId: t.patientId } })).toBe(1),
+    state: (t) => prisma.visit.count({ where: { patientId: t.patientId } }),
   },
   { name: "request reschedule", method: "post", write: true, path: (t) => `/api/visits/${t.data.visitId}/reschedule-request`, body: () => ({ scheduledAt: inDays(9), reason: "conflict" }) },
   { name: "write visit summary", method: "patch", write: true, path: (t) => `/api/visits/${t.data.visitId}/summary`, body: () => ({ summaryDiagnosis: "tampered" }) },
   { name: "add prep task", method: "post", write: true, path: (t) => `/api/visits/${t.data.visitId}/prep-tasks`, body: () => ({ text: "tampered" }) },
   {
     name: "tick prep task", method: "patch", write: true, path: (t) => `/api/visits/prep-tasks/${t.data.prepTaskId}`, body: () => ({ isDone: true }),
-    unchanged: async (t) => expect((await prisma.visitPrepTask.findUnique({ where: { id: t.data.prepTaskId } }))?.isDone).toBe(false),
+    state: async (t) => (await prisma.visitPrepTask.findUnique({ where: { id: t.data.prepTaskId } }))?.isDone,
   },
 
   // ── Care plans ────────────────────────────────────────────────────────
@@ -113,7 +113,7 @@ export const CASES: Case[] = [
   { name: "hidden document download link", method: "post", write: true, path: (t) => `/api/patient-documents/${t.data.hiddenDocumentId}/download-url` },
   {
     name: "hide / rename document", method: "patch", write: true, path: (t) => `/api/patient-documents/${t.data.documentId}`, body: () => ({ filename: "tampered.pdf" }),
-    unchanged: async (t) => expect((await prisma.patientDocument.findUnique({ where: { id: t.data.documentId } }))?.filename).not.toBe("tampered.pdf"),
+    state: async (t) => (await prisma.patientDocument.findUnique({ where: { id: t.data.documentId } }))?.filename,
   },
 
   // ── Records overview, HEP ─────────────────────────────────────────────
@@ -135,14 +135,14 @@ export const CASES: Case[] = [
   { name: "message the patient", method: "post", write: true, actors: ["clinician"], path: () => "/api/simple-messages/send", body: (t) => ({ recipientId: t.patientId, subject: "x", body: "x" }) },
   {
     name: "mark someone else's message read", method: "post", path: () => "/api/simple-messages/mark-read", body: (t) => ({ messageIds: [t.data.messageId] }),
-    unchanged: async (t) => expect((await prisma.message.findUnique({ where: { id: t.data.messageId } }))?.isRead).toBe(false),
+    state: async (t) => (await prisma.message.findUnique({ where: { id: t.data.messageId } }))?.isRead,
   },
 
   // ── Notifications, caregiver portal, feedback, links ──────────────────
   { name: "notifications", method: "get", path: () => "/api/notifications" },
   {
     name: "mark someone else's notification read", method: "post", write: true, path: (t) => `/api/notifications/${t.data.notificationId}/read`,
-    unchanged: async (t) => expect((await prisma.notification.findUnique({ where: { id: t.data.notificationId } }))?.isRead).toBe(false),
+    state: async (t) => (await prisma.notification.findUnique({ where: { id: t.data.notificationId } }))?.isRead,
   },
   { name: "caregiver patient overview", method: "get", path: (t) => `/api/caregiver/patients/${t.patientId}/overview` },
   { name: "caregiver alerts for patient", method: "get", path: (t) => `/api/caregiver/alerts?patientId=${t.patientId}` },
@@ -192,6 +192,7 @@ const rows = ACTORS.flatMap((actor) =>
 describe.each(rows)("%s: %s", (actor, _name, c) => {
   it("is refused or leaks nothing", async () => {
     const t = targetFor(actor, fx);
+    const before = c.state ? await c.state(t) : undefined;
     let r = request(app)[c.method](c.path(t)).set("Cookie", cookies[actor]);
     if (c.body) r = r.send(c.body(t));
     const res = await r;
@@ -205,6 +206,6 @@ describe.each(rows)("%s: %s", (actor, _name, c) => {
     const text = JSON.stringify(res.body ?? {});
     const leaked = secrets(t).filter((s) => text.includes(s));
     expect({ actor, leaked }).toEqual({ actor, leaked: [] });
-    if (c.unchanged) await c.unchanged(t);
+    if (c.state) expect({ actor, state: await c.state(t) }).toEqual({ actor, state: before });
   });
 });

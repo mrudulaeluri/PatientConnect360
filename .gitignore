@@ -66,3 +66,7 @@ Server/src/generated/prisma/
 # Local helper/test scripts generated during development
 Server/seed_phase*.js
 Server/test_*.ps1
+
+# Local SMTP test-account credentials
+Server/.ethereal-creds.json
+.ethereal-creds.json

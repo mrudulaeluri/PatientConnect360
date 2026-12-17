@@ -6,6 +6,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
+import { codeLookupLimiter } from "../middleware/rateLimits";
 import { AuditActionType } from "@prisma/client";
 import { logAuditEvent } from "../lib/audit";
 import { sendInvitationEmail } from "../mailer";
@@ -145,7 +146,7 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
 
 // ─── GET /api/onboarding-invitations/validate/:code ──────────────────────────
 // Public endpoint (no auth). Validates an onboarding invitation code.
-router.get("/validate/:code", async (req: Request, res: Response) => {
+router.get("/validate/:code", codeLookupLimiter, async (req: Request, res: Response) => {
   try {
     const { code } = req.params;
     if (!code) {

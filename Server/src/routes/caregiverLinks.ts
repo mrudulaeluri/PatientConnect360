@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
+import { codeLookupLimiter } from "../middleware/rateLimits";
 import { AuditActionType } from "@prisma/client";
 import { logAuditEvent } from "../lib/audit";
 
@@ -156,7 +157,7 @@ router.patch("/:id", async (req: Request, res: Response) => {
 
 // ─── POST /api/caregiver-links/use-code ──────────────────────────────────────
 // Existing CAREGIVER uses an invitation code to link to a new patient.
-router.post("/use-code", async (req: Request, res: Response) => {
+router.post("/use-code", codeLookupLimiter, async (req: Request, res: Response) => {
   try {
     const user = getUser(req);
     if (user.role !== "CAREGIVER") {

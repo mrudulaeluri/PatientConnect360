@@ -56,3 +56,6 @@ export const otpVerifyLimiter = limiter("otp-verify", 10, 15 * MINUTE, {
 
 /** Account creation attempts per IP: 20 per hour. */
 export const signupLimiter = limiter("signup", 20, 60 * MINUTE);
+
+/** Invitation-code lookups and redemptions per IP: 30 per 15 minutes (codes are short). */
+export const codeLookupLimiter = limiter("code-lookup", 30, 15 * MINUTE);

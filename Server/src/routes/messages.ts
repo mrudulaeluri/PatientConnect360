@@ -214,13 +214,13 @@ router.post("/send", async (req: Request, res: Response) => {
     }
 
     // Get or create conversation between these two users
+    // Only conversations that include both users (not every conversation the sender has).
     const conversations = await (prisma as any).conversation.findMany({
       where: {
-        participants: {
-          some: {
-            userId: user.uid,
-          },
-        },
+        AND: [
+          { participants: { some: { userId: user.uid } } },
+          { participants: { some: { userId: recipientId } } },
+        ],
       },
       include: {
         participants: true,

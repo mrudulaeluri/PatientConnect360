@@ -1,4 +1,5 @@
 import { CarePlanStatus, VitalType } from "@prisma/client";
+import { latestVitalIdsByType } from "./latestVitals";
 import { prisma } from "../db";
 import { canReadCarePlanData, getPatientAccessLevel } from "./patientAccess";
 import {
@@ -96,19 +97,16 @@ function maxDate(dates: (Date | null | undefined)[]): Date | null {
 }
 
 async function loadLatestVitalsSnapshot(patientId: string): Promise<RecentVitalSnapshot[]> {
+  const ids = await latestVitalIdsByType(patientId);
+  if (ids.length === 0) return [];
+  const rows = await prisma.vitalSign.findMany({
+    where: { id: { in: ids } },
+    select: { type: true, value: true, unit: true, trend: true, recordedAt: true },
+  });
+  const byType = new Map(rows.map((r) => [r.type, r]));
   const out: RecentVitalSnapshot[] = [];
   for (const type of VITAL_TYPES) {
-    const row = await prisma.vitalSign.findFirst({
-      where: { patientId, type },
-      orderBy: { recordedAt: "desc" },
-      select: {
-        type: true,
-        value: true,
-        unit: true,
-        trend: true,
-        recordedAt: true,
-      },
-    });
+    const row = byType.get(type);
     if (row) {
       out.push({
         type: row.type,

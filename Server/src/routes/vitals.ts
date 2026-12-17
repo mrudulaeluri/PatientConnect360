@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireAdmin } from "../middleware/requireRole";
+import { latestVitalIdsByType } from "../lib/latestVitals";
 import { getPatientAccessLevel } from "../lib/patientAccess";
 import { VitalType, VitalTrend } from "@prisma/client";
 
@@ -188,22 +189,17 @@ router.get("/latest/:patientId", async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Forbidden" });
     }
 
-    // Fetch latest reading per type using a groupBy-style approach:
-    // For each VitalType, get the single most recent record.
-    const latestPerType = await Promise.all(
-      VALID_TYPES.map(async (type) => {
-        const record = await prisma.vitalSign.findFirst({
-          where: { patientId, type: type as VitalType },
-          select: vitalSelect,
-          orderBy: { recordedAt: "desc" },
-        });
-        return { type, record };
-      })
-    );
+    // Latest reading per type: one DISTINCT ON query for the ids, one to load them.
+    const ids = await latestVitalIdsByType(patientId);
+    const records = ids.length
+      ? await prisma.vitalSign.findMany({ where: { id: { in: ids } }, select: vitalSelect })
+      : [];
+    const byType = new Map(records.map((r) => [r.type as string, r]));
 
     // Return as a map: { BLOOD_PRESSURE: {...}, HEART_RATE: {...}, ... }
     const latest: Record<string, any> = {};
-    for (const { type, record } of latestPerType) {
+    for (const type of VALID_TYPES) {
+      const record = byType.get(type);
       if (record) latest[type] = record;
     }
 

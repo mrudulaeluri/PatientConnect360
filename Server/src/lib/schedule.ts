@@ -88,6 +88,8 @@ export async function buildScheduleEvents(options: {
           clinicianProfile: { select: { specialization: true } },
         },
       },
+      // Loaded in the same round trip instead of one query per visit.
+      prepTasks: includePrepTasks ? { select: { id: true, text: true, isDone: true } } : false,
     },
     orderBy: { scheduledAt: "asc" },
   });
@@ -136,10 +138,7 @@ export async function buildScheduleEvents(options: {
 
     // Prep tasks
     if (includePrepTasks) {
-      const tasks = await prisma.visitPrepTask.findMany({
-        where: { visitId: v.id },
-      });
-      for (const t of tasks) {
+      for (const t of v.prepTasks ?? []) {
         events.push({
           id: `prep-${t.id}`,
           kind: "PREP_TASK",

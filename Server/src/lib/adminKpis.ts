@@ -1,4 +1,4 @@
-import { AuditActionType, VisitStatus } from "@prisma/client";
+import { AuditActionType, Prisma, VisitStatus } from "@prisma/client";
 import { prisma } from "../db";
 import { groupCancellationReason } from "./cancellationReasons";
 
@@ -177,17 +177,26 @@ export async function buildAdminAnalytics(windowDays = 90): Promise<AdminAnalyti
     const date = startOfWeek(new Date(now.getTime() - (5 - index) * 7 * 24 * 60 * 60 * 1000));
     return { key: date.toISOString(), date, label: weekLabel(date), visits: 0 };
   });
-  const weekBucketMap = new Map(weekBuckets.map((bucket) => [bucket.key, bucket]));
 
   const activityStart = new Date(now);
   activityStart.setUTCDate(activityStart.getUTCDate() - 29);
   activityStart.setUTCHours(0, 0, 0, 0);
 
+  // Everything below is counted in the database. Earlier versions loaded every
+  // visit and message in the window into memory, which took over a second per
+  // request at 60k visits / 30k messages.
+  const inWindow = { scheduledAt: { gte: analyticsWindowStart } };
+  const messagesSince = { createdAt: { gte: analyticsWindowStart } };
   const [
     activePatients,
     linkedCaregivers,
-    visits,
-    messages,
+    totalVisitCount,
+    rescheduledVisits,
+    cancelledByReason,
+    weeklyCounts,
+    clinicianMessages,
+    adminMessages,
+    otherMessages,
     pendingAvailability,
     pendingVisitRequests,
     pendingRescheduleRequests,
@@ -198,21 +207,36 @@ export async function buildAdminAnalytics(windowDays = 90): Promise<AdminAnalyti
   ] = await Promise.all([
     prisma.user.count({ where: { role: "PATIENT" } }),
     prisma.caregiverPatientLink.count({ where: { isActive: true } }),
-    prisma.visit.findMany({
-      where: { scheduledAt: { gte: analyticsWindowStart } },
-      select: {
-        id: true,
-        scheduledAt: true,
-        status: true,
-        requestType: true,
-        cancelReason: true,
+    prisma.visit.count({ where: inWindow }),
+    prisma.visit.count({
+      where: {
+        ...inWindow,
+        OR: [
+          { requestType: "RESCHEDULE" },
+          { status: { in: [VisitStatus.RESCHEDULE_REQUESTED, VisitStatus.RESCHEDULED] } },
+        ],
       },
-      orderBy: { scheduledAt: "asc" },
     }),
-    prisma.message.findMany({
-      select: { createdAt: true, sender: { select: { role: true } } },
-      where: { createdAt: { gte: analyticsWindowStart } },
+    prisma.visit.groupBy({
+      by: ["cancelReason"],
+      where: { ...inWindow, status: VisitStatus.CANCELLED },
+      _count: { _all: true },
     }),
+    Promise.all(
+      weekBuckets.map((bucket) =>
+        prisma.visit.count({
+          where: {
+            scheduledAt: {
+              gte: new Date(Math.max(bucket.date.getTime(), analyticsWindowStart.getTime())),
+              lt: new Date(bucket.date.getTime() + 7 * 24 * 60 * 60 * 1000),
+            },
+          },
+        })
+      )
+    ),
+    prisma.message.count({ where: { ...messagesSince, sender: { role: "CLINICIAN" } } }),
+    prisma.message.count({ where: { ...messagesSince, sender: { role: "ADMIN" } } }),
+    prisma.message.count({ where: { ...messagesSince, sender: { role: { in: ["PATIENT", "CAREGIVER"] } } } }),
     prisma.clinicianAvailability.count({ where: { status: "PENDING" } }),
     prisma.visit.count({ where: { status: VisitStatus.REQUESTED } }),
     prisma.visit.count({ where: { status: VisitStatus.RESCHEDULE_REQUESTED } }),
@@ -225,44 +249,25 @@ export async function buildAdminAnalytics(windowDays = 90): Promise<AdminAnalyti
     getFamilyFeedbackReadout({ from: analyticsWindowStart }),
   ]);
 
+  weekBuckets.forEach((bucket, index) => {
+    bucket.visits = weeklyCounts[index];
+  });
+
   const cancellationReasonCounts = new Map<string, number>();
-  const messageRoleCounts = new Map<string, number>([
-    ["patientCaregiver", 0],
-    ["clinician", 0],
-    ["admin", 0],
-  ]);
-
-  let rescheduledVisits = 0;
   let cancelledVisits = 0;
-
-  for (const visit of visits) {
-    const bucketKey = startOfWeek(new Date(visit.scheduledAt)).toISOString();
-    const bucket = weekBucketMap.get(bucketKey);
-    if (bucket) bucket.visits += 1;
-
-    if (
-      visit.requestType === "RESCHEDULE" ||
-      visit.status === VisitStatus.RESCHEDULE_REQUESTED ||
-      visit.status === VisitStatus.RESCHEDULED
-    ) {
-      rescheduledVisits += 1;
-    }
-    if (visit.status === VisitStatus.CANCELLED) {
-      cancelledVisits += 1;
-      const key = groupCancellationReason(visit.cancelReason);
-      cancellationReasonCounts.set(key, (cancellationReasonCounts.get(key) || 0) + 1);
-    }
+  for (const row of cancelledByReason) {
+    const count = row._count._all;
+    cancelledVisits += count;
+    const key = groupCancellationReason(row.cancelReason);
+    cancellationReasonCounts.set(key, (cancellationReasonCounts.get(key) || 0) + count);
   }
 
-  for (const message of messages) {
-    if (message.sender.role === "CLINICIAN") {
-      messageRoleCounts.set("clinician", (messageRoleCounts.get("clinician") || 0) + 1);
-    } else if (message.sender.role === "ADMIN") {
-      messageRoleCounts.set("admin", (messageRoleCounts.get("admin") || 0) + 1);
-    } else {
-      messageRoleCounts.set("patientCaregiver", (messageRoleCounts.get("patientCaregiver") || 0) + 1);
-    }
-  }
+  const messageRoleCounts = new Map<string, number>([
+    ["patientCaregiver", otherMessages],
+    ["clinician", clinicianMessages],
+    ["admin", adminMessages],
+  ]);
+  const messageCount = otherMessages + clinicianMessages + adminMessages;
 
   const dauByDay = new Map<string, Set<string>>();
   for (const rollup of activityRollups) {
@@ -272,19 +277,19 @@ export async function buildAdminAnalytics(windowDays = 90): Promise<AdminAnalyti
   }
   const dauValues = Array.from(dauByDay.values()).map((users) => users.size);
 
-  const totalVisits = visits.length || 1;
+  const totalVisits = totalVisitCount || 1;
   const totalWeeks = weekBuckets.length || 1;
 
   return {
     summary: {
       activePatients,
       linkedCaregivers,
-      visitsPerWeek: roundOneDecimal(visits.length / totalWeeks),
+      visitsPerWeek: roundOneDecimal(totalVisitCount / totalWeeks),
       rescheduleRate: roundOneDecimal((rescheduledVisits / totalVisits) * 100),
       cancellationRate: roundOneDecimal((cancelledVisits / totalVisits) * 100),
       pendingAvailability,
       pendingVisitRequests: pendingVisitRequests + pendingRescheduleRequests,
-      messagesLast90Days: messages.length,
+      messagesLast90Days: messageCount,
     },
     operationalQueues: {
       pendingAvailability,
@@ -342,26 +347,32 @@ export async function buildDailyAnalytics(fromDate: Date, toDate: Date): Promise
     currentDate.setUTCDate(currentDate.getUTCDate() + 1);
   }
 
-  const [rollups, visits, rescheduleAuditLogs] = await Promise.all([
+  const [rollups, visitDayCounts, rescheduleAuditLogs] = await Promise.all([
     prisma.userActivityDaily.findMany({
       where: { day: { gte: fromDate, lte: toDate } },
       select: { userId: true, day: true },
     }),
-    prisma.visit.findMany({
-      where: {
-        OR: [
-          { reviewedAt: { gte: fromDate, lte: toDate } },
-          { completedAt: { gte: fromDate, lte: toDate } },
-          { cancelledAt: { gte: fromDate, lte: toDate } },
-        ],
-      },
-      select: {
-        status: true,
-        reviewedAt: true,
-        completedAt: true,
-        cancelledAt: true,
-      },
-    }),
+    // Counted per UTC day in the database instead of loading every matching visit.
+    prisma.$queryRaw<{ kind: "approved" | "fulfilled" | "cancelled"; day: string; n: number }[]>(Prisma.sql`
+      WITH bounds AS (
+        SELECT (${fromDate.toISOString()}::timestamptz AT TIME ZONE 'UTC') AS lo,
+               (${toDate.toISOString()}::timestamptz AT TIME ZONE 'UTC') AS hi
+      ), v AS (
+        SELECT "status", "reviewedAt", "completedAt", "cancelledAt"
+        FROM "Visit", bounds
+        WHERE ("reviewedAt" BETWEEN lo AND hi)
+           OR ("completedAt" BETWEEN lo AND hi)
+           OR ("cancelledAt" BETWEEN lo AND hi)
+      )
+      SELECT 'approved' AS kind, to_char("reviewedAt", 'YYYY-MM-DD') AS day, COUNT(*)::int AS n
+        FROM v WHERE "status" = 'CONFIRMED' AND "reviewedAt" IS NOT NULL GROUP BY 2
+      UNION ALL
+      SELECT 'fulfilled', to_char("completedAt", 'YYYY-MM-DD'), COUNT(*)::int
+        FROM v WHERE "status" = 'COMPLETED' AND "completedAt" IS NOT NULL GROUP BY 2
+      UNION ALL
+      SELECT 'cancelled', to_char("cancelledAt", 'YYYY-MM-DD'), COUNT(*)::int
+        FROM v WHERE "status" = 'CANCELLED' AND "cancelledAt" IS NOT NULL GROUP BY 2
+    `),
     prisma.auditLog.findMany({
       where: {
         actionType: AuditActionType.VISIT_RESCHEDULE_APPROVED,
@@ -385,19 +396,12 @@ export async function buildDailyAnalytics(fromDate: Date, toDate: Date): Promise
     }
   }
 
-  for (const visit of visits) {
-    if (visit.reviewedAt && visit.status === VisitStatus.CONFIRMED) {
-      const bucket = bucketMap.get(dayKey(visit.reviewedAt));
-      if (bucket) bucket.appointmentsApproved += 1;
-    }
-    if (visit.completedAt && visit.status === VisitStatus.COMPLETED) {
-      const bucket = bucketMap.get(dayKey(visit.completedAt));
-      if (bucket) bucket.appointmentsFulfilled += 1;
-    }
-    if (visit.cancelledAt && visit.status === VisitStatus.CANCELLED) {
-      const bucket = bucketMap.get(dayKey(visit.cancelledAt));
-      if (bucket) bucket.appointmentsCancelled += 1;
-    }
+  for (const row of visitDayCounts) {
+    const bucket = bucketMap.get(row.day);
+    if (!bucket) continue;
+    if (row.kind === "approved") bucket.appointmentsApproved += row.n;
+    else if (row.kind === "fulfilled") bucket.appointmentsFulfilled += row.n;
+    else bucket.appointmentsCancelled += row.n;
   }
 
   for (const log of rescheduleAuditLogs) {

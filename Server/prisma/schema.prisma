@@ -244,7 +244,9 @@ model Message {
   sender         User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([conversationId])
+  @@index([conversationId, createdAt])
   @@index([senderId])
+  @@index([createdAt])
 }
 
 model Visit {
@@ -291,7 +293,9 @@ model Visit {
   summaryUpdatedBy       User?            @relation("VisitSummaryAuthor", fields: [summaryUpdatedById], references: [id], onDelete: SetNull)
 
   @@index([patientId])
+  @@index([patientId, scheduledAt])
   @@index([clinicianId])
+  @@index([clinicianId, scheduledAt])
   @@index([scheduledAt])
   @@index([status])
   @@index([originalVisitId])
@@ -425,6 +429,7 @@ model VitalSign {
   recorder   User?      @relation("RecordedVitals", fields: [recordedBy], references: [id])
 
   @@index([patientId])
+  @@index([patientId, type, recordedAt(sort: Desc)])
   @@index([type])
   @@index([recordedAt])
 }

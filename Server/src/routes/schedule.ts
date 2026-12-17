@@ -1,7 +1,7 @@
 // Feature 2 — GET /api/schedule
 import { Router, Request, Response } from "express";
 import { requireAuth } from "../middleware/requireAuth";
-import { buildScheduleEvents } from "../lib/schedule";
+import { buildScheduleEvents, ScheduleAccessError } from "../lib/schedule";
 
 const router = Router();
 router.use(requireAuth);
@@ -28,6 +28,9 @@ router.get("/", async (req: Request, res: Response) => {
 
     res.json({ events });
   } catch (err) {
+    if (err instanceof ScheduleAccessError) {
+      return res.status(403).json({ error: "You are not linked to this patient" });
+    }
     console.error("GET /api/schedule failed:", err);
     res.status(500).json({ error: "Server error" });
   }

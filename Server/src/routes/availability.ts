@@ -171,6 +171,9 @@ router.get("/:id", async (req: Request, res: Response) => {
         where: { patientId: user.id, clinicianId: record.clinician.id, isActive: true },
       });
       if (!assignment) return res.status(403).json({ error: "Forbidden" });
+    } else if (user.role !== "CLINICIAN" && user.role !== "ADMIN") {
+      // Caregivers (and any future role) get nothing, matching GET /api/availability.
+      return res.status(403).json({ error: "Forbidden" });
     }
 
     res.json({ availability: record });

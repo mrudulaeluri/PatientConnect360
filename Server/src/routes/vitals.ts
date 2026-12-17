@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { prisma } from "../db";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireAdmin } from "../middleware/requireRole";
+import { getPatientAccessLevel } from "../lib/patientAccess";
 import { VitalType, VitalTrend } from "@prisma/client";
 
 const router = Router();
@@ -182,15 +183,9 @@ router.get("/latest/:patientId", async (req: Request, res: Response) => {
     const user = getUser(req);
     const { patientId } = req.params;
 
-    // Access check
-    if (user.role === "PATIENT" && user.id !== patientId) {
+    // Deny by default: every role must have an explicit relationship to the patient.
+    if ((await getPatientAccessLevel(user.id, user.role, patientId)) === "NONE") {
       return res.status(403).json({ error: "Forbidden" });
-    }
-    if (user.role === "CLINICIAN") {
-      const assignment = await prisma.patientAssignment.findFirst({
-        where: { clinicianId: user.id, patientId, isActive: true },
-      });
-      if (!assignment) return res.status(403).json({ error: "Patient not assigned to you" });
     }
 
     // Fetch latest reading per type using a groupBy-style approach:
@@ -230,14 +225,8 @@ router.get("/:id", async (req: Request, res: Response) => {
 
     if (!vital) return res.status(404).json({ error: "Vital sign not found" });
 
-    if (user.role === "PATIENT" && vital.patient.id !== user.id) {
+    if ((await getPatientAccessLevel(user.id, user.role, vital.patient.id)) === "NONE") {
       return res.status(403).json({ error: "Forbidden" });
-    }
-    if (user.role === "CLINICIAN") {
-      const assignment = await prisma.patientAssignment.findFirst({
-        where: { clinicianId: user.id, patientId: vital.patient.id, isActive: true },
-      });
-      if (!assignment) return res.status(403).json({ error: "Patient not assigned to you" });
     }
 
     res.json({ vital });

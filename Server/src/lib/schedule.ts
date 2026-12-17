@@ -27,6 +27,9 @@ export interface ScheduleEvent {
   canCheckIn?: boolean;
 }
 
+/** Thrown when a caregiver asks for the schedule of a patient they are not linked to. */
+export class ScheduleAccessError extends Error {}
+
 export async function buildScheduleEvents(options: {
   userId: string;
   role: string;
@@ -56,6 +59,9 @@ export async function buildScheduleEvents(options: {
       select: { patientId: true },
     });
     const linkedIds = links.map((l: { patientId: string }) => l.patientId);
+    if (patientId && !linkedIds.includes(patientId)) {
+      throw new ScheduleAccessError();
+    }
     visitWhere.patientId = patientId ? patientId : { in: linkedIds };
   } else if (role === "ADMIN") {
     if (patientId) visitWhere.patientId = patientId;

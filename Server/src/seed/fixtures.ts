@@ -23,6 +23,8 @@ export type FixtureIds = {
   unlinkedCaregiver: { id: string; username: string };
   patientData: PatientData;
   otherPatientData: PatientData;
+  /** One conversation each signed-in role participates in (patient and clinician share one). */
+  conversations: { patient: string; caregiver: string; clinician: string; admin: string };
 };
 
 export type PatientData = {
@@ -270,6 +272,24 @@ export async function seedFixtures(prisma: PrismaClient, password = FIXTURE_PASS
   const patientData = await seedPatientData(prisma, patient.id, clinician.id, caregiver.id, "Patient A", 0);
   const otherPatientData = await seedPatientData(prisma, otherPatient.id, otherClinician.id, null, "Patient B", 1);
 
+  await prisma.conversation.deleteMany({
+    where: { participants: { some: { userId: { in: [caregiver.id, admin.id] } } } },
+  });
+  const caregiverConversation = await prisma.conversation.create({
+    data: {
+      subject: "Caregiver question",
+      participants: { create: [{ userId: caregiver.id }, { userId: clinician.id }] },
+      messages: { create: { senderId: caregiver.id, content: "**Subject:** Caregiver question\n\nHow did the visit go?" } },
+    },
+  });
+  const adminConversation = await prisma.conversation.create({
+    data: {
+      subject: "Welcome",
+      participants: { create: [{ userId: admin.id }, { userId: patient.id }] },
+      messages: { create: { senderId: admin.id, content: "**Subject:** Welcome\n\nWelcome to the portal." } },
+    },
+  });
+
   return {
     password,
     admin,
@@ -281,5 +301,11 @@ export async function seedFixtures(prisma: PrismaClient, password = FIXTURE_PASS
     unlinkedCaregiver,
     patientData,
     otherPatientData,
+    conversations: {
+      patient: patientData.conversationId,
+      clinician: patientData.conversationId,
+      caregiver: caregiverConversation.id,
+      admin: adminConversation.id,
+    },
   };
 }
